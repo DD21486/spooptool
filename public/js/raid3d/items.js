@@ -416,6 +416,7 @@ def(24780, { k: 'amulet', c: '#d9b54a', g: '#ff2a3a', big: true, glow: true });
 def(1724, { k: 'symbol', c: '#8a8a8a', g: '#5a1a1a' });
 def(1478, { k: 'amulet', c: '#d9b54a', g: '#e8e8f0' });
 def(34762, { k: 'amulet', c: '#d9b54a', g: '#7ae0ff' });
+def(34763, { g: '#7ae0ff' });
 def(22111, { k: 'bone', c: '#e8e0c8', g: '#c23a2a' });
 def(34401, { k: 'fang', c: '#e8e0c8', g: '#3a3a3a' });
 def(33639, { k: 'amulet', c: '#5a1a2a', g: '#ff2a3a', big: true });
