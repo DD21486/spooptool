@@ -6,10 +6,11 @@ import { K, toWorld } from './world.js';
 const TONES = {
   fire: '#f97316', ice: '#7dd3fc', poison: '#4ade80', shock: '#facc15', moss: '#84cc16',
   bomb: '#ec4899', lava: '#f97316', acid: '#84cc16', 'acid-spit': '#a8e040', swipe: '#fb923c', shadow: '#1f2937',
-  spine: '#d8d0b8', bolt: '#c4b5fd', blast: '#ff8a3a', spike: '#d8d8e0', bounce: '#c084fc', rock: '#9a948a',
+  spine: '#d8d0b8', bolt: '#c4b5fd', blast: '#ff8a3a', spike: '#d8d8e0', tentacle: '#a855f7', bounce: '#c084fc', rock: '#9a948a',
   'discord-magic': '#7a5aff', 'discord-range': '#5aff7a', 'discord-melee': '#ff5a5a',
   'orb-magic': '#5a8aff', 'orb-range': '#5aff7a', 'orb-melee': '#ff5a5a',
   wave: '#5ac8ff', smoke: '#6a6a72', swing: '#e8501a', claw: '#e8501a',
+  moon: '#fde68a', 'moon-dim': '#a8a29e', blood: '#e11d48',
 };
 // Attacks that leave the boss's mouth as a fast shot and land on their circle.
 const SHOTS = new Set(['barrage', 'orb', 'bolt', 'discord', 'shock', 'spit']);
@@ -276,11 +277,41 @@ export function createFx(scene) {
       group.visible = false;
     }
 
+    // Spikes and tentacles rise out of the lane as the telegraph runs out.
+    let spikes = null;
+    if (hz.kind === 'lane' && (hz.tone === 'spike' || hz.tone === 'tentacle')) {
+      const a = toWorld(hz.x1, hz.y1);
+      const b = toWorld(hz.x2, hz.y2);
+      const len = a.distanceTo(b);
+      const n = Math.max(4, Math.round(len / (hz.tone === 'tentacle' ? 0.85 : 0.55)));
+      const mat = new THREE.MeshLambertMaterial({
+        color: hz.tone === 'tentacle' ? '#7c4dff' : '#e8eef6',
+        emissive: hz.tone === 'tentacle' ? '#3a1468' : '#8aa0b8',
+        emissiveIntensity: 0.4,
+        flatShading: true,
+      });
+      spikes = [];
+      const nx = -(b.z - a.z);
+      const nz = b.x - a.x;
+      const nl = Math.hypot(nx, nz) || 1;
+      for (let k = 0; k < n; k++) {
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(hz.tone === 'tentacle' ? 0.18 : 0.1, 0.9, 4), mat);
+        cone.position.lerpVectors(a, b, (k + 0.5) / n);
+        const side = ((k % 3) - 1) * Number(hz.w) * K * 0.22;
+        cone.position.x += (nx / nl) * side;
+        cone.position.z += (nz / nl) * side;
+        cone.scale.y = 0.02;
+        cone.visible = false;
+        airGroup.add(cone);
+        spikes.push(cone);
+      }
+    }
+
     hazardGroup.add(group);
     const big = Number(hz.r) > 30;
     const entry = {
-      group, shape, rim, fill, edge, color: new THREE.Color(color), lob, from, to, flames, arc, rock, shot, flash, wave, big,
-      extra: [lob, arc, rock, shot, flash, wave].concat(flames || []).filter(Boolean),
+      group, shape, rim, fill, edge, color: new THREE.Color(color), lob, from, to, flames, arc, rock, shot, flash, wave, spikes, big,
+      extra: [lob, arc, rock, shot, flash, wave].concat(flames || [], spikes || []).filter(Boolean),
     };
     return entry;
   }
@@ -324,7 +355,23 @@ export function createFx(scene) {
       entry.fill.opacity = opacity;
       entry.edge.color.copy(c);
       entry.edge.opacity = Math.min(1, opacity + 0.35);
+      if (hz.kind === 'moon') {
+        const lit = hz.tone === 'moon';
+        entry.fill.opacity = lit ? 0.2 + 0.08 * Math.sin(t * 3) : 0.06;
+        entry.edge.color.set(lit ? '#fde68a' : '#a8a29e');
+        entry.edge.opacity = lit ? 0.9 : 0.32;
+      }
       if (hz.kind === 'cone') entry.shape.rotation.y = -coneHeading(hz, t);
+      if (entry.spikes) {
+        const span = Math.max(0.2, hz.t1 - hz.t0);
+        const rise = Math.max(0, Math.min(1, (t - (hz.t1 - span * 0.4)) / (span * 0.4)));
+        const grow = t >= hz.t1 ? Math.max(0, 1 - (t - hz.t1) / 0.4) : rise;
+        entry.spikes.forEach((cone) => {
+          cone.visible = grow > 0.04;
+          cone.scale.y = 0.08 + grow * 1.2;
+          cone.position.y = 0.45 * cone.scale.y;
+        });
+      }
 
       if (entry.rock) {
         const fallStart = hz.t0 + (hz.t1 - hz.t0) * 0.35;
@@ -492,6 +539,7 @@ export function createFx(scene) {
   // Breath and spray: a shared pool of sprites handed out every frame. Fire is additive, dirt is not.
   const firePool = [];
   const dirtPool = [];
+  const bloodPool = [];
   function poolSprite(list, i, additive) {
     while (list.length <= i) {
       const m = new THREE.SpriteMaterial({
@@ -631,6 +679,19 @@ export function createFx(scene) {
         sp.material.opacity = 0.75 * Math.sin(Math.min(1, u * 1.4) * Math.PI);
       }
     });
+    let bi = 0;
+    const raining = hazards.some((hz) => hz.tone === 'blood' && t >= hz.t0 + 0.35 && t <= hz.t1);
+    if (raining) {
+      for (let i = 0; i < 80; i++) {
+        const sp = poolSprite(bloodPool, bi++, false);
+        const u = (t * 1.15 + (i % 11) * 0.09) % 1;
+        sp.position.set((((i * 47) % 90) - 45) * 0.22, 7.2 * (1 - u), (((i * 19) % 64) - 32) * 0.22);
+        sp.scale.set(0.22, 1.15, 1);
+        sp.material.color.set('#fb7185');
+        sp.material.opacity = 0.55 + 0.4 * (1 - u);
+      }
+    }
+    for (let i = bi; i < bloodPool.length; i++) bloodPool[i].visible = false;
     for (let i = fi; i < firePool.length; i++) firePool[i].visible = false;
     for (let i = di; i < dirtPool.length; i++) dirtPool[i].visible = false;
   }

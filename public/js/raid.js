@@ -310,7 +310,7 @@
           person(gift.id, gift.name).drops.push({
             name: gift.item,
             osrsId: gift.osrsId,
-            rare: !!(room.chest && room.chest.id === 'dragon'),
+            rare: !!(gift.rare || (room.chest && room.chest.id === 'dragon')),
             from: (room.chest && room.chest.name) || 'a chest',
           });
         });
@@ -499,7 +499,8 @@
   function nodeLabel(node) {
     if (!node) return '';
     if (node.kind === 'rest' || node.kind === 'treasure' || node.kind === 'altar' || node.kind === 'grave' || node.kind === 'gear') return node.name;
-    return node.name + (node.tierName ? ' · ' + node.tierName : '');
+    const label = node.name + (node.tierName ? ' · ' + node.tierName : '');
+    return node.note ? label + ' — ' + node.note : label;
   }
 
   // What the map shows at a step: the nodes walked so far, and every option seen at a fork.
@@ -836,7 +837,7 @@
         const shares = stageEl.querySelector('.raid-chest .raid-shares');
         if (shares) {
           shares.innerHTML = (room.gifts || []).map((gift) =>
-            '<div class="raid-share"><strong>' + escapeHtml(gift.name) + '</strong>' +
+            '<div class="raid-share' + (gift.rare ? ' is-rare' : '') + '"><strong>' + escapeHtml(gift.name) + '</strong>' +
               iconHtml(gift.osrsId, 28) + '<span>' + escapeHtml(gift.item) + '</span></div>'
           ).join('');
         }
@@ -953,7 +954,7 @@
   function paintScene(boss) {
     const pit = document.getElementById('arena-pit');
     if (!pit) return;
-    pit.classList.remove('is-lair', 'is-pasture', 'is-sewer', 'is-crandor', 'is-wild', 'is-pool', 'is-hillcave', 'is-ungael', 'is-kennel', 'is-mossy', 'is-kbdlair', 'is-kqlair', 'is-shrine');
+    pit.classList.remove('is-lair', 'is-pasture', 'is-sewer', 'is-crandor', 'is-wild', 'is-pool', 'is-hillcave', 'is-ungael', 'is-kennel', 'is-mossy', 'is-kbdlair', 'is-kqlair', 'is-shrine', 'is-abyss', 'is-ghorrock', 'is-ney');
     const known = {
       kq: 'is-kqlair',
       zulrah: 'is-shrine',
@@ -970,6 +971,9 @@
       elvarg: 'is-crandor',
       chaos: 'is-wild',
       leviathan: 'is-pool',
+      sire: 'is-abyss',
+      muspah: 'is-ghorrock',
+      bloodmoon: 'is-ney',
     };
     const scene = (boss && known[boss.id]) || (boss && boss.scene) || known[boss && boss.monster];
     if (scene) pit.classList.add(scene);
@@ -1041,7 +1045,7 @@
     const tonight = bossEl.value === 'raid';
     tierEl.disabled = tonight;
     tierEl.title = tonight ? 'Tonight rolls a tier for each boss' : '';
-    const home = { elvarg: 'easy', chaos: 'hard', leviathan: 'master', obor: 'easy', vorkath: 'hard', cerberus: 'tough', bryophyta: 'easy', kbd: 'medium', kq: 'hard', sarachnis: 'easy', grotesque: 'medium', skotizo: 'tough', crazy: 'easy', zulrah: 'tough' }[bossEl.value];
+    const home = { elvarg: 'easy', chaos: 'hard', leviathan: 'master', obor: 'easy', vorkath: 'hard', cerberus: 'tough', bryophyta: 'easy', kbd: 'medium', kq: 'hard', sarachnis: 'easy', grotesque: 'medium', skotizo: 'tough', crazy: 'easy', zulrah: 'tough', sire: 'hard', muspah: 'hard' }[bossEl.value];
     if (!tonight && home && bossEl.dataset.home !== bossEl.value) tierEl.value = home;
     bossEl.dataset.home = bossEl.value;
   }

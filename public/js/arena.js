@@ -1065,7 +1065,7 @@
       f.maxHp = poolMaxHp(fight, f);
       const el = document.createElement('div');
       const bossKind = f.monster && f.monster !== 'dragon' ? ' is-' + String(f.monster).replace(/[^a-z0-9-]/g, '') : '';
-      el.className = 'actor' + (f.monster ? ' is-boss' : '') + (f.minion ? ' is-minion' : '') + bossKind + (f.face === 'left' ? ' is-flip' : '') +
+      el.className = 'actor' + (f.monster ? ' is-boss' : '') + (f.minion ? ' is-minion' : '') + bossKind + (f.spectral ? ' is-spectral' : '') + (f.face === 'left' ? ' is-flip' : '') +
         (f.name === 'Growthling' ? ' is-growthling' : '');
       el.setAttribute('data-id', f.id);
       const pray = !f.monster && f.prayer
@@ -1472,6 +1472,7 @@
     const to = actors.get(hit.to);
     if (!attacker || !victim || !to) return;
     setHp(victim, hit.hp);
+    if (hit.effect === 'heal') return;
     const bias = victim.monster ? splatBias(hit.from) : null;
     const miss = (hit.miss || !(hit.amount > 0)) && hit.effect !== 'madness';
     if (hit.effect === 'madness') to.madUntil = Number(hit.until) || Number(hit.t) + 5;
@@ -1656,12 +1657,12 @@
 
   function paintRaidScene(fight) {
     if (!pit) return;
-    pit.classList.remove('is-lair', 'is-pasture', 'is-sewer', 'is-crandor', 'is-wild', 'is-pool', 'is-hillcave', 'is-ungael', 'is-kennel', 'is-mossy', 'is-kbdlair', 'is-kqlair', 'is-shrine', 'is-raid-wait');
+    pit.classList.remove('is-lair', 'is-pasture', 'is-sewer', 'is-crandor', 'is-wild', 'is-pool', 'is-hillcave', 'is-ungael', 'is-kennel', 'is-mossy', 'is-kbdlair', 'is-kqlair', 'is-shrine', 'is-abyss', 'is-ghorrock', 'is-ney', 'is-crypt', 'is-raid-wait');
     if (!fight || fight.formation !== 'raid') return;
     const boss = (fight.fighters || []).find((f) => f.monster && !f.minion && f.monster !== 'rat');
     const scene = fight.scene || {
       mole: 'is-lair', brutus: 'is-pasture', scurrius: 'is-sewer', elvarg: 'is-crandor', chaos: 'is-wild', leviathan: 'is-pool',
-      obor: 'is-hillcave', vorkath: 'is-ungael', cerberus: 'is-kennel', bryophyta: 'is-mossy', kbd: 'is-kbdlair', kq: 'is-kqlair', zulrah: 'is-shrine',
+      obor: 'is-hillcave', vorkath: 'is-ungael', cerberus: 'is-kennel', bryophyta: 'is-mossy', kbd: 'is-kbdlair', kq: 'is-kqlair', zulrah: 'is-shrine', sire: 'is-abyss', muspah: 'is-ghorrock', bloodmoon: 'is-ney',
     }[boss && boss.monster];
     if (scene) pit.classList.add(scene);
   }
@@ -1830,10 +1831,13 @@
         markup += '<line class="' + cls + tone + '" x1="' + hz.x1 + '" y1="' + hz.y1 + '" x2="' + hz.x2 + '" y2="' + hz.y2 + '" stroke-width="' + hz.w + '"></line>';
       } else if (hz.attack === 'rocks') {
         markup += '<ellipse class="' + cls + ' tone-shadow" cx="' + hz.x + '" cy="' + hz.y + '" rx="' + hz.r + '" ry="' + (Number(hz.r) * 0.42).toFixed(2) + '"></ellipse>';
+      } else if (hz.kind === 'moon') {
+        markup += '<circle class="is-moon' + (hz.tone === 'moon' ? ' is-lit' : ' is-dim') + '" cx="' + hz.x + '" cy="' + hz.y + '" r="' + hz.r + '"></circle>';
       } else if (hz.kind === 'pool') {
         const grow = Math.min(1, (t - hz.t0) / 0.5);
         const fade = t > hz.t1 ? Math.max(0, 1 - (t - hz.t1) / 0.45) : 1;
-        markup += '<circle class="is-pool tone-acid" cx="' + hz.x + '" cy="' + hz.y + '" r="' + (Number(hz.r) * grow).toFixed(2) + '" opacity="' + fade.toFixed(2) + '"></circle>';
+        const tone = hz.tone === 'blood' ? 'tone-blood' : 'tone-acid';
+        markup += '<circle class="is-pool ' + tone + '" cx="' + hz.x + '" cy="' + hz.y + '" r="' + (Number(hz.r) * grow).toFixed(2) + '" opacity="' + fade.toFixed(2) + '"></circle>';
       } else {
         const tone = hz.tone ? ' tone-' + String(hz.tone).replace(/[^a-z0-9-]/g, '') : '';
         markup += '<circle class="' + cls + tone + '" cx="' + hz.x + '" cy="' + hz.y + '" r="' + hz.r + '"></circle>';
@@ -1984,6 +1988,20 @@
       if (view.wasHidden && !pos.hidden && view.el.classList.contains('is-growthling')) {
         view.el.classList.add('is-sprout');
         window.setTimeout(() => view.el.classList.remove('is-sprout'), 620);
+      }
+      if (view.wasHidden && !pos.hidden && f.spectral && !view.rose) {
+        view.rose = true;
+        view.el.classList.add('is-rising');
+        view.el.style.opacity = '0';
+        window.requestAnimationFrame(() => {
+          view.el.style.transition = 'opacity 1.55s ease, filter 1.55s ease';
+          view.el.style.opacity = '1';
+        });
+        window.setTimeout(() => {
+          view.el.classList.remove('is-rising');
+          view.el.style.transition = '';
+          view.el.style.opacity = '';
+        }, 1650);
       }
       view.wasHidden = !!pos.hidden;
       view.el.classList.toggle('is-hidden', !!pos.hidden);
@@ -2148,8 +2166,8 @@
         const fighter = order[index];
         index += 1;
         const view = actors.get(fighter.id);
-        if (!view) {
-          window.setTimeout(step, 0);
+        if (!view || fighter.spectral) {
+          window.setTimeout(step, fighter && fighter.spectral ? 30 : 0);
           return;
         }
         const spot = sampleTrack(view.pts, 0);

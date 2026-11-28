@@ -479,15 +479,44 @@
 }
 
 .pit.is-hillcave { box-shadow: inset 0 0 0 6px #4a3420; }
+.pit.is-crypt { box-shadow: inset 0 0 0 6px #1c2430; }
 .pit.is-ungael { box-shadow: inset 0 0 0 6px #33414a; }
 .pit.is-kennel { box-shadow: inset 0 0 0 6px #4a1410; }
 
+.pit.is-crypt .colosseum,
+.pit.is-crypt .pit-post,
 .pit.is-hillcave .colosseum,
 .pit.is-hillcave .pit-post,
 .pit.is-ungael .colosseum,
 .pit.is-ungael .pit-post,
 .pit.is-kennel .colosseum,
 .pit.is-kennel .pit-post { display: none; }
+
+.pit.is-crypt .pit-stage {
+  background-color: #070b10;
+  background-image:
+    radial-gradient(ellipse 9% 7% at 16% 20%, rgba(150, 190, 220, 0.16), transparent 70%),
+    radial-gradient(ellipse 9% 7% at 84% 20%, rgba(150, 190, 220, 0.14), transparent 70%),
+    radial-gradient(ellipse 9% 7% at 16% 82%, rgba(150, 190, 220, 0.12), transparent 70%),
+    radial-gradient(ellipse 9% 7% at 84% 82%, rgba(150, 190, 220, 0.12), transparent 70%),
+    radial-gradient(ellipse 22% 16% at 50% 54%, rgba(186, 214, 232, 0.08), transparent 72%),
+    radial-gradient(ellipse 70% 62% at 50% 50%, #1a2430 0%, #101820 46%, #070b10 84%);
+  background-size: 100% 100%;
+}
+
+.actor.is-spectral.is-rising {
+  filter: brightness(1.7) saturate(0.2) drop-shadow(0 0 12px #b7f3ff);
+}
+
+.actor.is-dharok .sprite-wrap,
+.actor.is-guthan .sprite-wrap,
+.actor.is-torag .sprite-wrap,
+.actor.is-verac .sprite-wrap,
+.actor.is-ahrim .sprite-wrap,
+.actor.is-karil .sprite-wrap {
+  width: 86px;
+  height: 132px;
+}
 
 .pit.is-hillcave .pit-stage {
   background-color: #2a1d12;
@@ -2842,6 +2871,8 @@
 .raid-hazards circle.tone-blast { fill: rgba(37, 99, 235, 0.32); stroke: #93c5fd; }
 .raid-hazards circle.tone-fire { fill: rgba(234, 88, 12, 0.38); stroke: #fdba74; }
 .raid-hazards line.tone-fire { stroke: rgba(251, 146, 60, 0.9); }
+.raid-hazards line.tone-spike { stroke: rgba(226, 232, 240, 0.9); }
+.raid-hazards line.tone-tentacle { stroke: rgba(168, 85, 247, 0.9); }
 .raid-hazards circle.tone-discord-magic { fill: rgba(126, 34, 206, 0.36); stroke: #e9d5ff; }
 .raid-hazards circle.tone-discord-range { fill: rgba(22, 163, 74, 0.32); stroke: #86efac; }
 .raid-hazards circle.tone-discord-melee { fill: rgba(185, 28, 28, 0.34); stroke: #fca5a5; }
@@ -2978,6 +3009,25 @@
   stroke-width: 0.45;
   filter: drop-shadow(0 0 0.6px #84cc16);
 }
+.raid-hazards circle.is-pool.tone-blood {
+  fill: rgba(153, 27, 27, 0.62);
+  stroke: #fecaca;
+  stroke-width: 0.45;
+  filter: drop-shadow(0 0 0.6px #ef4444);
+}
+.raid-hazards circle.is-moon {
+  fill: rgba(254, 226, 160, 0.08);
+  stroke: rgba(168, 162, 158, 0.55);
+  stroke-width: 0.45;
+  stroke-dasharray: 1.4 0.9;
+}
+.raid-hazards circle.is-moon.is-lit {
+  fill: rgba(254, 240, 180, 0.28);
+  stroke: #fde68a;
+  stroke-width: 0.7;
+  stroke-dasharray: none;
+  filter: drop-shadow(0 0 0.8px #fbbf24);
+}
 .raid-hazards circle.tone-acid-spit { fill: rgba(132, 204, 22, 0.22); stroke: #d9f99d; stroke-dasharray: 1 0.7; }
 .raid-hazards circle.tone-acid-spit.is-hot { fill: rgba(163, 230, 53, 0.5); stroke: #f7fee7; }
 .raid-hazards circle.tone-acid-spit.is-hit { fill: rgba(132, 204, 22, 0.6); stroke: #ecfccb; }
@@ -3076,6 +3126,24 @@
 .actor.is-zulrah .sprite-wrap { width: 200px; height: 140px; }
 .actor.is-zulrah .hud { width: 160px; }
 .actor.is-zulrah.is-burrowed .boss-sprite { opacity: 0; animation: none; }
+
+.actor.is-bloodmoon .sprite-wrap { width: 130px; height: 168px; }
+.actor.is-bloodmoon .hud { width: 140px; }
+.actor.is-bloodmoon .boss-sprite { image-rendering: auto; }
+
+.pit.is-ney { box-shadow: inset 0 0 0 6px #4a1820; }
+.pit.is-ney .colosseum,
+.pit.is-ney .pit-post { display: none; }
+.pit.is-ney .pit-stage {
+  background-color: #14080c;
+  background-image:
+    radial-gradient(ellipse 18% 14% at 40% 42%, rgba(254, 226, 160, 0.16), transparent 70%),
+    radial-gradient(ellipse 18% 14% at 60% 42%, rgba(120, 20, 28, 0.35), transparent 70%),
+    radial-gradient(ellipse 18% 14% at 60% 64%, rgba(120, 20, 28, 0.35), transparent 70%),
+    radial-gradient(ellipse 18% 14% at 40% 64%, rgba(120, 20, 28, 0.35), transparent 70%),
+    radial-gradient(ellipse 70% 62% at 50% 48%, #4a2428 0%, #2a1216 48%, #14080c 82%);
+  background-size: 100% 100%;
+}
 
 .pit.is-shrine { box-shadow: inset 0 0 0 6px #1a3a28; }
 .pit.is-shrine .colosseum,
@@ -3549,6 +3617,7 @@
 .raid-share strong { color: #fff6c8; font-size: 14px; font-weight: 600; }
 
 .raid-share span { color: #ffe58a; font-size: 13px; }
+.raid-share.is-rare span { color: #f5d0fe; }
 
 .raid-share.is-down { opacity: 0.42; }
 

@@ -121,11 +121,31 @@ const THEMES = {
     sky: '#1a1206', fog: ['#3a2a10', 18, 50], hemi: ['#ffe0a0', '#3a2a10', 0.75], sun: ['#ffe8b8', 1.1],
     props: ['eggs', 'hive', 'cave-rocks', 'torches'], particles: 'dust',
   },
+  abyss: {
+    shape: 'bowl', floor: ['#3a2458', '#432a64', '#321e4c', '#4a306c'], worn: '#5a3a78', wall: ['#1a1028', '#241434', '#140c20'],
+    sky: '#120818', fog: ['#1c1028', 20, 52], hemi: ['#d0b0ff', '#1a1024', 0.95], sun: ['#e4c8ff', 1.15],
+    props: ['stalagmites', 'bones', 'cave-rocks', 'torches'], particles: 'wisps',
+  },
+  ghorrock: {
+    shape: 'bowl', floor: ['#8aa0b4', '#7e96aa', '#94a8ba', '#748ea4'], worn: '#a8bcc8', wall: ['#5a7084', '#4e6478', '#667e92'],
+    sky: '#b7c8d8', fog: ['#c5d4e2', 28, 70], hemi: ['#ffffff', '#6a7e90', 1.2], sun: ['#f4f8ff', 1.7],
+    props: ['ice', 'snow-rocks', 'ruins', 'pillars'], particles: 'snow',
+  },
   shrine: {
     shape: 'island', floor: ['#3d5a3a', '#456242', '#385434', '#4a6844'], worn: '#5a7048', wall: ['#1a2a18'],
     liquid: { color: '#0c3a28', emissive: '#021810', y: -0.48, opacity: 0.9, water: true },
     sky: '#0c1810', fog: ['#14281c', 20, 56], hemi: ['#c8e0a8', '#061208', 0.7], sun: ['#d8f0c0', 0.95],
     props: ['pillars', 'dead-trees', 'rocks'], particles: 'spores',
+  },
+  ney: {
+    shape: 'bowl', floor: ['#4a2428', '#3a1c20', '#54282e', '#2c1418'], worn: '#6a3036', wall: ['#241014', '#1a0c10', '#32181c'],
+    sky: '#14080c', fog: ['#1c0c10', 16, 46], hemi: ['#ffb4b4', '#1a080c', 0.65], sun: ['#ffc4b0', 0.85],
+    props: ['pillars', 'bones', 'torches'], particles: 'embers',
+  },
+  crypt: {
+    shape: 'bowl', floor: ['#1a222c', '#141c26', '#202834', '#101820'], worn: '#2a3440', wall: ['#101820', '#0c1218', '#1a2430'],
+    sky: '#06080c', fog: ['#0c1218', 16, 44], hemi: ['#b7d4ea', '#0c1218', 0.55], sun: ['#d5e8f6', 0.7],
+    props: ['graves', 'bones', 'pillars', 'torches'], particles: 'wisps',
   },
   // The spoop-vs-spoop pit: packed sand, a wooden lip, corner posts, and stands around it.
   pit: {
@@ -140,7 +160,8 @@ export const BOSS_SCENE = {
   brutus: 'pasture', cow: 'pasture', mole: 'lair', scurrius: 'sewer', rat: 'sewer', elvarg: 'crandor',
   chaos: 'wild', spider: 'wild', leviathan: 'pool', obor: 'hillcave', bryophyta: 'mossy', kbd: 'kbdlair',
   vorkath: 'ungael', kq: 'kqlair', sarachnis: 'mossy', dusk: 'hillcave', dawn: 'hillcave', skotizo: 'wild', crazy: 'wild',
-  zulrah: 'shrine',
+  zulrah: 'shrine', sire: 'abyss', muspah: 'ghorrock', bloodmoon: 'ney',
+  dharok: 'crypt', guthan: 'crypt', torag: 'crypt', verac: 'crypt', ahrim: 'crypt', karil: 'crypt',
 };
 
 function heightFor(theme, x, z) {
@@ -682,7 +703,9 @@ export function createWorld(canvas) {
     minFilter: THREE.NearestFilter,
     generateMipmaps: false,
   });
-  ps1Target.texture.colorSpace = THREE.SRGBColorSpace;
+  // The scene is written here in linear light. An sRGB target would decode that
+  // on sample and the quantize pass would show it back as linear, which reads as too dark.
+  ps1Target.texture.colorSpace = THREE.LinearSRGBColorSpace;
   ps1Target.texture.generateMipmaps = false;
   const ps1Texel = new THREE.Vector2(1 / 320, 1 / 180);
   const ps1Material = new THREE.ShaderMaterial({
@@ -710,10 +733,12 @@ export function createWorld(canvas) {
       void main() {
         vec2 cell = floor(vUv / texel);
         vec3 linear = texture(tDiffuse, (cell + 0.5) * texel).rgb;
+        // Quantize in display light. The canvas reads this shader as sRGB, so
+        // converting back to linear here is what was crushing the caves.
         vec3 color = pow(max(linear, vec3(0.0)), vec3(1.0 / 2.2));
         color += (bayer4(cell) - 0.5) / 32.0;
         color = floor(clamp(color, 0.0, 1.0) * 31.0 + 0.5) / 31.0;
-        fragColor = vec4(pow(color, vec3(2.2)), 1.0);
+        fragColor = vec4(color, 1.0);
       }
     `,
     depthTest: false,

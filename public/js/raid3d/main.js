@@ -2,10 +2,10 @@
 // back the same timeline (tracks, hits, deaths, hazards). This file only draws it, so any frame
 // is a function of fight time: pause, scrub, and orbit the camera to look at a pose.
 import * as THREE from 'three';
-import { createWorld, toWorld, K, BOSS_SCENE } from './world.js';
+import { createWorld, toWorld, K, BOSS_SCENE } from './world.js?v=barrows1';
 import { buildSpoop, attackKind, attackDuration, projectileKind, ATTACK_IMPACT } from './character.js';
-import { buildBoss } from './boss.js';
-import { createFx } from './fx.js';
+import { buildBoss } from './boss.js?v=barrows1';
+import { createFx } from './fx.js?v=bosses4';
 import { createDirector } from './camera.js';
 import { createSound } from './sound.js';
 import { planTournament, planField, planPk } from './show.js';
@@ -213,7 +213,7 @@ function planDodges(actor, hazards) {
   actor.braces = [];
   hazards.forEach((hz) => {
     const span = Number(hz.t1) - Number(hz.t0);
-    if (!(span > 0.45) || hz.attack === 'rocks') return;
+    if (!(span > 0.45) || hz.attack === 'rocks' || hz.kind === 'moon') return;
     if (actor.deathT != null && actor.deathT <= hz.t1) return;
     const end = sampleTrack(actor.pts, hz.t1);
     if (end.hidden) return;
@@ -324,7 +324,8 @@ function makeTag(fighter, isBoss) {
 
 const SAY_LIFE = 2.8;
 const CALLOUT_LIFE = 1.9;
-const CALLOUT_TIPS = { circle: 'Get out of the circle!', lane: 'Dodge the charge!', cone: 'Get out of the cone!', pool: "Don't stand in the acid!", mark: 'Spread out!' };
+const CALLOUT_TIPS = { circle: 'Get out of the circle!', lane: 'Dodge the charge!', cone: 'Get out of the cone!', pool: "Don't stand in the acid!", mark: 'Spread out!', moon: 'Stand on the lit moon!' };
+const CALLOUT_ATTACK = { spikes: 'Stand in a gap!', tentacles: 'Sidestep the tentacles!', glyph: 'Stand on the lit moon!', rain: 'Get off the blood!' };
 
 // The first time a boss uses each attack in a fight, and when it enrages.
 function planCallouts(fight, bossName) {
@@ -334,7 +335,7 @@ function planCallouts(fight, bossName) {
     const key = hz.label || hz.attack;
     if (!key || hz.attack === 'rocks' || seen.has(key)) return;
     seen.add(key);
-    list.push({ t: hz.t0, title: bossName + ': ' + String(hz.label || hz.attack).toUpperCase(), tip: CALLOUT_TIPS[hz.kind] || 'Watch out!' });
+    list.push({ t: hz.t0, title: bossName + ': ' + String(hz.label || hz.attack).toUpperCase(), tip: CALLOUT_ATTACK[hz.attack] || CALLOUT_TIPS[hz.kind] || 'Watch out!' });
   });
   (fight.banners || []).forEach((row) => {
     list.push({ t: row.t, title: row.title, tip: row.tip || 'Watch out!' });
@@ -676,7 +677,10 @@ function hpAt(actor, time) {
 }
 
 function sinkAt(actor, time) {
-  if (actor.appearT != null && time >= actor.appearT && time < actor.appearT + 0.4) return 1 - (time - actor.appearT) / 0.4;
+  if (actor.appearT != null && time >= actor.appearT) {
+    const span = actor.f && actor.f.spectral ? 1.6 : 0.4;
+    if (time < actor.appearT + span) return 1 - (time - actor.appearT) / span;
+  }
   for (const [s, e] of actor.buried) {
     if (time >= s && time <= e) return Math.min(1, (time - s) / 0.35);
     if (time > e && time < e + 0.35) return 1 - (time - e) / 0.35;
@@ -801,6 +805,7 @@ function poseBoss(actor, dead, cam) {
     hurt: dead ? 0 : hurtAt(actor, t) * 0.7,
     enraged: !!(bout.rageAt && t >= bout.rageAt) && !dead,
     sink: sinkAt(actor, t),
+    ghost: actor.f && actor.f.spectral ? sinkAt(actor, t) : 0,
     death: dead ? (t - actor.deathT) : null,
   });
 }
@@ -926,6 +931,7 @@ function drawOverlay() {
       if (age > SPLAT_LIFE) break;
       const victim = actors.get(hit.to);
       if (!victim || victim.sample.hidden) continue;
+      if (hit.effect === 'heal') continue;
       if (hit.effect === 'madness' && !(hit.amount > 0)) continue;
       const anchor = tmp.copy(victim.pos);
       anchor.y = victim.monster ? (victim.obj.height || 3) * 0.5 : 1.1;
@@ -999,6 +1005,7 @@ function drawLog() {
   const rows = [];
   for (let i = hi; i >= 0 && rows.length < 12; i--) {
     const hit = hits[i];
+    if (hit.effect === 'heal') continue;
     const miss = hit.miss || !(hit.amount > 0);
     const a = nameOf(hit.from);
     const v = nameOf(hit.to);
@@ -1709,13 +1716,13 @@ function drawGear(seg, ms, v) {
     box.classList.add('is-open');
     const shown = Math.max(1, Math.floor(((ms - 1800) / 1600) * ((room.gifts || []).length || 1)));
     raidStage.querySelector('.raid-chest .raid-shares').innerHTML = (room.gifts || []).slice(0, shown).map((gift) =>
-      '<div class="raid-share"><strong>' + esc(gift.name) + '</strong>' + iconHtml(gift.osrsId, 28) + '<span>' + esc(gift.item) + '</span></div>'
+      '<div class="raid-share' + (gift.rare ? ' is-rare' : '') + '"><strong>' + esc(gift.name) + '</strong>' + iconHtml(gift.osrsId, 28) + '<span>' + esc(gift.item) + '</span></div>'
     ).join('');
   }
   if (v.phase === 'open' && ms >= 3400) {
     v.phase = 'dealt';
     raidStage.querySelector('.raid-chest .raid-shares').innerHTML = (room.gifts || []).map((gift) =>
-      '<div class="raid-share"><strong>' + esc(gift.name) + '</strong>' + iconHtml(gift.osrsId, 28) + '<span>' + esc(gift.item) + '</span></div>'
+      '<div class="raid-share' + (gift.rare ? ' is-rare' : '') + '"><strong>' + esc(gift.name) + '</strong>' + iconHtml(gift.osrsId, 28) + '<span>' + esc(gift.item) + '</span></div>'
     ).join('');
   }
 }
@@ -1844,7 +1851,7 @@ function raidTallies(raid) {
     }
     if (room.kind === 'gear') {
       (room.gifts || []).forEach((gift) => {
-        if (gift) person(gift.id, gift.name).drops.push({ name: gift.item, osrsId: gift.osrsId, rare: room.chest && room.chest.id === 'dragon', from: (room.chest && room.chest.name) || 'a chest' });
+        if (gift) person(gift.id, gift.name).drops.push({ name: gift.item, osrsId: gift.osrsId, rare: !!(gift.rare || (room.chest && room.chest.id === 'dragon')), from: (room.chest && room.chest.name) || 'a chest' });
       });
       return;
     }
@@ -2227,7 +2234,7 @@ async function fight() {
 }
 
 // Each boss's usual tier, same as /js/raid.js.
-const HOME_TIER = { elvarg: 'easy', mole: 'medium', brutus: 'medium', scurrius: 'medium', chaos: 'hard', leviathan: 'master', obor: 'easy', vorkath: 'hard', bryophyta: 'easy', kbd: 'medium', kq: 'hard', sarachnis: 'easy', grotesque: 'medium', skotizo: 'tough', crazy: 'easy', zulrah: 'tough' };
+const HOME_TIER = { elvarg: 'easy', mole: 'medium', brutus: 'medium', scurrius: 'medium', chaos: 'hard', leviathan: 'master', obor: 'easy', vorkath: 'hard', bryophyta: 'easy', kbd: 'medium', kq: 'hard', sarachnis: 'easy', grotesque: 'medium', skotizo: 'tough', crazy: 'easy', zulrah: 'tough', sire: 'hard', muspah: 'hard' };
 const testBench = document.body.classList.contains('is-test');
 bossEl.addEventListener('change', () => {
   if (HOME_TIER[bossEl.value]) tierEl.value = HOME_TIER[bossEl.value];

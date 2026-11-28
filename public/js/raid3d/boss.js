@@ -21,9 +21,18 @@ const BOSS = {
   skotizo: { h: 4.2, mouth: [-0.18, 0.5] },
   crazy: { h: 2.7, mouth: [-0.2, 0.72] },
   zulrah: { h: 3.6, mouth: [-0.2, 0.78] },
+  bloodmoon: { h: 4.2, mouth: [-0.18, 0.72] },
+  sire: { h: 4.0, mouth: [-0.05, 0.55] },
+  muspah: { h: 3.6, mouth: [-0.22, 0.62] },
+  dharok: { h: 2.9, mouth: [-0.2, 0.72] },
+  guthan: { h: 2.9, mouth: [-0.2, 0.72] },
+  torag: { h: 2.7, mouth: [-0.2, 0.7] },
+  verac: { h: 2.8, mouth: [-0.2, 0.7] },
+  ahrim: { h: 2.8, mouth: [-0.16, 0.74] },
+  karil: { h: 2.7, mouth: [-0.18, 0.7] },
 };
 // Minions are sized by their art, since a growthling fights under the rat's name.
-const MINION = { 'Giant_rat.png': 0.9, 'Growthling.png': 1.15, 'Cow.png': 1.4, 'Venenatis_spiderling.png': 0.8, 'Greater_demon.png': 1.7 };
+const MINION = { 'Giant_rat.png': 0.9, 'Growthling.png': 1.15, 'Cow.png': 1.4, 'Venenatis_spiderling.png': 0.8, 'Greater_demon.png': 1.7, 'Abyssal_orphan.png': 1.2 };
 const loader = new THREE.TextureLoader();
 
 export function buildBoss(fighter) {
@@ -126,7 +135,7 @@ export function buildBoss(fighter) {
 
     const sink = Math.max(s.sink || 0, s.death ? Math.min(1, s.death) * 0.25 : 0);
     holder.position.y = -height * 0.92 * sink;
-    mound.visible = (s.sink || 0) > 0.02;
+    mound.visible = kind === 'mole' && (s.sink || 0) > 0.02;
     mound.scale.set(1, 0.4 + 0.6 * (s.sink || 0), 1);
 
     tint.setRGB(1, 1, 1);
@@ -140,9 +149,17 @@ export function buildBoss(fighter) {
       const fade = Math.max(0, 1 - Math.max(0, s.death - 0.6) / 1.2);
       tint.multiplyScalar(0.45 + 0.55 * fade);
       material.opacity = fade;
+      material.alphaTest = 0.4;
       card.castShadow = fade > 0.2;
+    } else if (s.ghost > 0) {
+      const solid = 1 - s.ghost;
+      material.opacity = 0.12 + 0.88 * solid;
+      material.alphaTest = 0.02;
+      tint.setRGB(0.62 + 0.38 * solid, 0.88 + 0.12 * solid, 1);
+      card.castShadow = s.ghost < 0.35;
     } else {
       material.opacity = 1;
+      material.alphaTest = 0.4;
       card.castShadow = true;
     }
     material.color.copy(tint);

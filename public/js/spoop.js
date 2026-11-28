@@ -1712,7 +1712,8 @@
     const manner = item.demeanorLine
       ? '<p class="text-slate-400">' + escapeHtml(item.demeanorLine) + '</p>'
       : '';
-    return '<div class="spoop-tip" role="tooltip">' +
+    const setHtml = setTip(item.set);
+    return '<div class="spoop-tip' + (setHtml ? ' has-set' : '') + '" role="tooltip">' +
       kicker +
       mega +
       '<p class="text-xs" style="color:' + (QUALITY_COLOR[item.quality] || '#fde68a') + '">' + escapeHtml(item.name) + '</p>' +
@@ -1724,6 +1725,34 @@
       block('Attack', attack) +
       block('Defence', defence) +
       block('Other', other) +
+      setHtml +
+    '</div>';
+  }
+
+  function setTip(set) {
+    if (!set || !set.pieces || !set.pieces.length) return '';
+    const pieces = set.pieces.map((piece) =>
+      '<li class="' + (piece.worn ? 'is-on' : 'is-off') + '">' +
+        escapeHtml(piece.name) + ' <span>(' + escapeHtml(piece.slot) + ')</span>' +
+      '</li>'
+    ).join('');
+    const groups = [];
+    for (const step of set.steps || []) {
+      const last = groups[groups.length - 1];
+      if (last && last.count === step.count && last.active === !!step.active) last.lines.push(step.text);
+      else groups.push({ count: step.count, active: !!step.active, lines: [step.text] });
+    }
+    const steps = groups.map((group) =>
+      '<div class="spoop-set-step ' + (group.active ? 'is-on' : 'is-off') + '">' +
+        '<p>(' + group.count + ') Set</p>' +
+        group.lines.map((line) => '<p>' + escapeHtml(line) + '</p>').join('') +
+      '</div>'
+    ).join('');
+    return '<div class="spoop-set">' +
+      '<p class="spoop-set-name">' + escapeHtml(set.name) +
+        ' <span class="spoop-set-count">' + set.worn + '/' + set.total + '</span></p>' +
+      '<ul class="spoop-set-pieces">' + pieces + '</ul>' +
+      steps +
     '</div>';
   }
 
@@ -2414,7 +2443,8 @@
     const margin = 8;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const maxHeight = Math.max(120, Math.floor(vh * 0.6));
+    const hasSet = tip.classList.contains('has-set');
+    const maxHeight = Math.max(160, Math.floor(vh * (hasSet ? 0.72 : 0.6)));
     const wasHidden = window.getComputedStyle(tip).display === 'none';
     if (wasHidden) tip.style.display = 'block';
     tip.style.position = 'fixed';
@@ -2460,7 +2490,9 @@
       pinEquipTip(slot, tip, Math.min(rect.width, window.innerWidth - margin * 2));
       return;
     }
-    pinEquipTip(slot, tip, Math.min(240, window.innerWidth - 16));
+    const hasSet = tip.classList.contains('has-set');
+    const cap = hasSet ? 360 : 240;
+    pinEquipTip(slot, tip, Math.min(cap, window.innerWidth - 16));
   }
 
   function releaseEquipTip(slot) {
