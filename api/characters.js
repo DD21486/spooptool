@@ -1,6 +1,7 @@
 const { neon } = require('@neondatabase/serverless');
 const { computeSpoopScore } = require('../lib/spoopscore');
 const { loadHomeDeltas } = require('../lib/home-stats');
+const { sendIfFrozen } = require('../lib/spoop/outage');
 
 function cors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -30,6 +31,7 @@ async function handleCharactersDeltas(req, res) {
     return res.status(200).json({ deltas: periods[key] || [] });
   } catch (err) {
     console.error('/api/characters-deltas', err);
+    if (sendIfFrozen(res, err)) return;
     return res.status(500).json({ error: 'Failed to load deltas' });
   }
 }
@@ -127,6 +129,7 @@ async function handleSpoopscoreHistory(req, res) {
     return res.status(200).json({ history });
   } catch (err) {
     console.error('GET /api/spoopscore-history', err);
+    if (sendIfFrozen(res, err)) return;
     return res.status(500).json({ error: 'Failed to load SpoopScore history' });
   }
 }
@@ -198,6 +201,7 @@ module.exports = async function handler(req, res) {
 
     return res.status(405).json({ error: 'Method not allowed' });
   } catch (err) {
+    if (sendIfFrozen(res, err)) return;
     console.error('/api/characters', err);
     const msg = (err.message || String(err)).replace(/postgresql:\/\/[^@]+@/gi, '***@');
     const detail = msg.toLowerCase().includes('does not exist') && msg.toLowerCase().includes('characters')

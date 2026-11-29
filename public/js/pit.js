@@ -113,6 +113,11 @@
   fetch('/api/spoops')
     .then((res) => res.json())
     .then((data) => {
+      if (window.SpoopFrozen && window.SpoopFrozen.is(data)) {
+        window.SpoopFrozen.show(data);
+        if (statusEl) statusEl.textContent = 'Training is paused.';
+        return;
+      }
       renderPicks(data.spoops || []);
       if (autoFlow) fight('bracket');
     })

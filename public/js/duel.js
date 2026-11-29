@@ -159,6 +159,12 @@
     try {
       const res = await fetch('/api/duel?w=' + encodeURIComponent(token));
       const data = await res.json().catch(() => ({}));
+      if (window.SpoopFrozen && window.SpoopFrozen.is(data)) {
+        latest = { frozen: true };
+        window.SpoopFrozen.show(data);
+        if (statusEl) statusEl.textContent = 'Training is paused.';
+        return;
+      }
       if (!res.ok) throw new Error(data.error || 'Could not load the duel');
       latest = data;
       const serverNow = Date.parse(data.serverNow || '');
@@ -190,8 +196,8 @@
 
   window.setInterval(tick, 250);
   window.setInterval(() => {
-    if (started) return;
+    if (started || (latest && (latest.phase === 'done' || latest.frozen))) return;
     refresh(false);
-  }, 3000);
+  }, 15000);
   refresh(true);
 })();

@@ -7,6 +7,7 @@
 
 const { neon } = require('@neondatabase/serverless');
 const { loadWeeklySeries } = require('../lib/home-stats');
+const { sendIfFrozen } = require('../lib/spoop/outage');
 
 const GE_PRICES_BASE = 'https://prices.runescape.wiki/api/v1/osrs';
 const GE_USER_AGENT = 'SpoopTool GE Tracker - https://github.com/spooptool';
@@ -212,6 +213,7 @@ module.exports = async function handler(req, res) {
       return await handleWeeklyWinners(sql, res);
     } catch (err) {
       console.error('GET /api/weekly-winners', err);
+      if (sendIfFrozen(res, err)) return;
       return res.status(500).json({ error: 'Failed to load weekly winners' });
     }
   }
@@ -357,6 +359,7 @@ module.exports = async function handler(req, res) {
     return res.status(200).json({ history, lootHistory, cronHealth });
   } catch (err) {
     console.error('/api/aggregate-history', err);
+    if (sendIfFrozen(res, err)) return;
     return res.status(500).json({ error: 'Failed to load aggregate history' });
   }
 };

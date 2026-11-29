@@ -1,10 +1,11 @@
-const { load, save, keepReminderMarks, peekArenaCard, loadReplays, attachReplays } = require('../lib/spoop/store');
+const { load, save, keepReminderMarks, peekArenaCard, peekDuelFlags, peekDuelState, loadReplays, attachReplays } = require('../lib/spoop/store');
 const { advance, openCrate, openHeldCrate, openMegaChest, useLamp, sellBankItem, sellJackpot, equipBankItem, unequipItem, applyWearRules, setCombatBuild, setTrainingFocus, setAutoSell, setEquipMode, issueDuel, cancelDuel, declineDuel, acceptDuel, presentWorld, presentDuelWatch, nextEventAfter, STARTER_NAME, createWorld, hashString, mulberry32, arenaSnapshot, noteOddsHour, testArena, testRaid, testRaidNight } = require('../lib/spoop/engine');
 const { publishEvents, publishArena, publishPk, takeDiscordQueue, deliverDiscord } = require('../lib/spoop/publish');
 const { sendDueArenaReminders } = require('../lib/spoop/arena-reminders');
 const { syncPk } = require('../lib/spoop/pk-settle');
 const { postDuelChallenge } = require('../lib/spoop/discord');
 const { worldHeld } = require('../lib/spoop/hold');
+const { sendIfFrozen } = require('../lib/spoop/outage');
 
 // A longer hole is an outage, not time the spoops actually lived. Skip it.
 const CATCHUP_MS = 20 * 60 * 1000;
@@ -385,13 +386,9 @@ async function proxySprite(req, res) {
   return res.status(404).end();
 }
 
-const ARENA_SYNC_MS = 10 * 60 * 1000;
-
 function cardNeedsSync(card) {
   if (!card || !card.now) return true;
   if (card.useSim) return false;
-  const clock = Date.parse(card.now);
-  if (!Number.isFinite(clock) || Date.now() - clock > ARENA_SYNC_MS) return true;
   const nextAt = Date.parse(card.nextAt || '');
   if (Number.isFinite(nextAt) && nextAt <= Date.now() + 20000) {
     const lastAt = card.last && Date.parse(card.last.at);
@@ -430,10 +427,11 @@ async function handleArena(req, res) {
       await locked(() => syncWorld(false));
       card = await peekArenaCard();
     }
-    if (!card) card = await replaySnapshot();
+    if (!card) return res.status(503).json({ error: 'The saved world is not available.' });
     return res.status(200).json({ ...card, serverNow: new Date().toISOString() });
   } catch (err) {
     console.error('arena', err);
+    if (sendIfFrozen(res, err)) return;
     return res.status(500).json({ error: 'Could not load the Spoopfight', detail: err.message || String(err) });
   }
 }
@@ -445,20 +443,35 @@ async function handleDuel(req, res) {
   if (!/^[a-z0-9]+$/i.test(token)) return res.status(404).json({ error: 'That duel is not here.' });
   try {
     const view = await locked(async () => {
-      let state = await load();
-      const pending = state && state.pk && state.pk.staked && state.pk.watch === token ? state.pk : null;
-      if (!worldHeld() && pending && new Date(pending.fightAt) <= new Date()) {
-        await syncPk(new Date());
-        state = await load();
+      if (!worldHeld()) {
+        const flags = await peekDuelFlags(token);
+        if (flags.due || flags.post) {
+          let state = await load();
+          const pending = state && state.pk && state.pk.staked && state.pk.watch === token ? state.pk : null;
+          if (pending && new Date(pending.fightAt) <= new Date()) {
+            await syncPk(new Date());
+            state = await load();
+          }
+          const result = state && state.lastPk && state.lastPk.staked && state.lastPk.watch === token ? state.lastPk : null;
+          if (result && result.needsPost && new Date(result.revealAt || 0) <= new Date() && await publishPk(state)) {
+            keepReminderMarks(state);
+            await save(state, state.clock);
+            state = await load();
+          }
+          attachReplays(state, await loadReplays());
+          const settled = presentDuelWatch(state, token, new Date());
+          if (!settled) return null;
+          settled.serverNow = new Date().toISOString();
+          return settled;
+        }
       }
-      const result = state && state.lastPk && state.lastPk.staked && state.lastPk.watch === token ? state.lastPk : null;
-      if (!worldHeld() && result && result.needsPost && new Date(result.revealAt || 0) <= new Date() && await publishPk(state)) {
-        keepReminderMarks(state);
-        await save(state, state.clock);
-        state = await load();
+      const state = await peekDuelState();
+      let card = presentDuelWatch(state, token, new Date());
+      if (card && card.phase === 'live' && !card.bout) {
+        const replays = await loadReplays();
+        if (replays.pk && state.lastPk) state.lastPk.bout = replays.pk;
+        card = presentDuelWatch(state, token, new Date());
       }
-      attachReplays(state, await loadReplays());
-      const card = presentDuelWatch(state, token, new Date());
       if (!card) return null;
       card.serverNow = new Date().toISOString();
       return card;
@@ -467,6 +480,7 @@ async function handleDuel(req, res) {
     return res.status(200).json(view);
   } catch (err) {
     console.error('duel watch', err && err.message ? err.message : err);
+    if (sendIfFrozen(res, err)) return;
     return res.status(500).json({ error: 'Could not load the duel' });
   }
 }
@@ -491,6 +505,7 @@ async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   } catch (err) {
     console.error('spoops', err);
+    if (sendIfFrozen(res, err)) return;
     return res.status(500).json({ error: 'Server error', detail: err.message || String(err) });
   }
 }

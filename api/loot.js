@@ -10,6 +10,7 @@
  */
 
 const { neon } = require('@neondatabase/serverless');
+const { sendIfFrozen } = require('../lib/spoop/outage');
 const { expectedKillsFromRarity, getLuckDelta, scaleLuckDeltaByRarity } = require('../lib/luck');
 const { insertActivity } = require('../lib/activity-log');
 
@@ -1000,6 +1001,7 @@ module.exports = async function handler(req, res) {
     }
   } catch (err) {
     console.error('/api/loot', err);
+    if (sendIfFrozen(res, err)) return;
     return send500(res, err.message);
   }
 };

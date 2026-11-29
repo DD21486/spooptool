@@ -190,6 +190,7 @@ module.exports = async function handler(req, res) {
   if (characters.length === 0) {
     return res.status(200).json({ ok: true, snapshots: 0, message: 'No characters' });
   }
+  const rosterTotal = characters.length;
 
   const limitParam = parseInt(req.query.limit, 10);
   const limit = Number.isNaN(limitParam) || limitParam < 1
@@ -201,6 +202,7 @@ module.exports = async function handler(req, res) {
 
   let written = 0;
   const errors = [];
+  const fresh = new Map();
   const batches = chunk(characters, BATCH_CONCURRENCY);
 
   for (let i = 0; i < batches.length; i++) {
@@ -212,7 +214,7 @@ module.exports = async function handler(req, res) {
           const data = buildSnapshotData(player);
           if (data) {
             await sql`INSERT INTO character_snapshots (character_id, at, data) VALUES (${row.id}, NOW(), ${JSON.stringify(data)})`;
-            return { ok: true };
+            return { ok: true, id: row.id, username: row.username, data };
           }
           return { ok: false };
         } catch (e) {
@@ -221,23 +223,27 @@ module.exports = async function handler(req, res) {
       })
     );
     for (const r of results) {
-      if (r.ok) written += 1;
-      else if (r.username) errors.push({ username: r.username, error: r.error });
+      if (r.ok) {
+        written += 1;
+        if (r.data) fresh.set(r.id, r);
+      } else if (r.username) errors.push({ username: r.username, error: r.error });
     }
     if (i < batches.length - 1) await delay(DELAY_MS_BETWEEN_BATCHES);
   }
 
   try {
     for (const row of characters) {
+      const curr = fresh.has(row.id) ? fresh.get(row.id).data : null;
+      if (!curr) continue;
       const snapRows = await sql`
         SELECT data FROM character_snapshots
         WHERE character_id = ${row.id}
         ORDER BY at DESC
-        LIMIT 2
+        OFFSET 1
+        LIMIT 1
       `;
-      if (snapRows.length < 2) continue;
-      const prev = snapRows[1].data || {};
-      const curr = snapRows[0].data || {};
+      if (!snapRows.length) continue;
+      const prev = snapRows[0].data || {};
       const prevSkills = prev.skills || {};
       const currSkills = curr.skills || {};
       const prevBosses = prev.bosses || {};
@@ -305,13 +311,7 @@ module.exports = async function handler(req, res) {
     slotDate.setUTCMinutes(0, 0, 0);
     slotDate.setUTCHours(Math.floor(slotDate.getUTCHours() / 6) * 6, 0, 0, 0);
     const atSlot = slotDate.toISOString();
-    const latestRows = await sql`
-      SELECT DISTINCT ON (cs.character_id) cs.character_id, cs.data, c.username
-      FROM character_snapshots cs
-      JOIN characters c ON c.id = cs.character_id
-      ORDER BY cs.character_id, cs.at DESC
-    `;
-    for (const row of latestRows || []) {
+    for (const row of fresh.values()) {
       const data = row.data || {};
       const skills = data.skills || {};
       const bosses = data.bosses || {};
@@ -319,12 +319,16 @@ module.exports = async function handler(req, res) {
       const { spoopScore, bossScore, skillScore, petPoints } = computeSpoopScore(skills, bosses, username);
       await sql`
         INSERT INTO spoopscore_snapshots (character_id, at_slot, spoop_score, boss_score, skill_score, pet_points)
-        VALUES (${row.character_id}, ${atSlot}::timestamptz, ${spoopScore}, ${bossScore}, ${skillScore}, ${petPoints})
-        ON CONFLICT (character_id, at_slot) DO UPDATE SET
+        VALUES (${row.id}, ${atSlot}::timestamptz, ${spoopScore}, ${bossScore}, ${skillScore}, ${petPoints})
+          ON CONFLICT (character_id, at_slot) DO UPDATE SET
           spoop_score = EXCLUDED.spoop_score,
           boss_score = EXCLUDED.boss_score,
           skill_score = EXCLUDED.skill_score,
           pet_points = EXCLUDED.pet_points
+          WHERE spoopscore_snapshots.spoop_score IS DISTINCT FROM EXCLUDED.spoop_score
+             OR spoopscore_snapshots.boss_score IS DISTINCT FROM EXCLUDED.boss_score
+             OR spoopscore_snapshots.skill_score IS DISTINCT FROM EXCLUDED.skill_score
+             OR spoopscore_snapshots.pet_points IS DISTINCT FROM EXCLUDED.pet_points
       `;
       spoopScoreWritten += 1;
     }
@@ -364,6 +368,25 @@ module.exports = async function handler(req, res) {
   const leaderWebhookUrl = (process.env.DISCORD_LEADERBOARD_WEBHOOK_URL || '').trim();
   if (leaderWebhookUrl && leaderWebhookUrl.startsWith('https://discord.com/api/webhooks/')) {
     try {
+      let currentLeaders = [];
+      const fullRoster = offset === 0 && characters.length === rosterTotal && fresh.size === characters.length;
+      if (fullRoster && errors.length === 0) {
+        let best = 0;
+        const totals = [];
+        for (const row of fresh.values()) {
+          const bosses = (row.data && row.data.bosses) || {};
+          let total = 0;
+          for (const b of Object.values(bosses)) {
+            if (!b || typeof b !== 'object') continue;
+            const n = b.count != null ? b.count : (b.kc != null ? b.kc : 0);
+            total += Number(n) || 0;
+          }
+          const username = row.username != null ? String(row.username).trim() : '';
+          if (username) totals.push({ username, total });
+          if (total > best) best = total;
+        }
+        currentLeaders = totals.filter((row) => best > 0 && row.total === best).map((row) => row.username).sort();
+      } else {
       const leaderRows = await sql`
         WITH latest AS (
           SELECT DISTINCT ON (character_id) character_id, data
@@ -383,9 +406,10 @@ module.exports = async function handler(req, res) {
         WHERE t.total_kc = max_kc.m AND max_kc.m > 0
         ORDER BY c.username ASC
       `;
-      const currentLeaders = (leaderRows || [])
+      currentLeaders = (leaderRows || [])
         .map((r) => (r.username != null ? String(r.username).trim() : ''))
         .filter(Boolean);
+      }
       const currentLeaderValue = currentLeaders.length > 0 ? currentLeaders.join(',') : null;
       const stateRows = await sql`SELECT value FROM leaderboard_state WHERE key = 'boss_kill_leader' LIMIT 1`;
       const previousValue = stateRows.length && stateRows[0].value != null ? String(stateRows[0].value).trim() : null;

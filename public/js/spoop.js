@@ -3811,6 +3811,13 @@
       render(data);
     } catch (err) {
       if (seq !== bootSeq || err.name === 'AbortError') return;
+      if (err.payload && window.SpoopFrozen && window.SpoopFrozen.is(err.payload)) {
+        root.innerHTML = '';
+        window.SpoopFrozen.show(err.payload);
+        const clock = document.getElementById('spoop-clock');
+        if (clock) clock.textContent = 'Training is paused.';
+        return;
+      }
       const offline = /failed to fetch|networkerror|load failed|can't connect|cannot connect/i.test(err.message || '');
       root.innerHTML = '<p class="text-rose-300">Could not load spoops. ' + escapeHtml(offline ? 'Can’t connect. The page will try again.' : err.message) + '</p>' +
         '<button type="button" id="spoop-retry" class="mt-3 px-3 py-1 rounded bg-slate-700 text-slate-100 text-sm">Try again</button>';

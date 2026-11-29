@@ -1,0 +1,55 @@
+#world-frozen {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 28px 18px;
+  background:
+    radial-gradient(720px 320px at 50% 0%, rgba(255, 206, 120, 0.1), transparent 62%),
+    rgba(9, 11, 16, 0.94);
+}
+
+.world-frozen {
+  width: min(34rem, 100%);
+  border: 1px solid #6a5334;
+  border-radius: 4px;
+  background:
+    linear-gradient(180deg, rgba(255, 206, 120, 0.08), transparent 42px),
+    linear-gradient(180deg, #3c3024 0%, #2a2118 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 214, 150, 0.24),
+    inset 0 0 0 1px #6a5334,
+    0 18px 50px rgba(0, 0, 0, 0.45);
+  padding: 28px 26px 24px;
+  color: #f3e6cf;
+  font-family: "Segoe UI", "Helvetica Neue", ui-sans-serif, system-ui, sans-serif;
+}
+
+.world-frozen-kicker {
+  margin: 0 0 8px;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #e7c27a;
+}
+
+.world-frozen h2 {
+  margin: 0 0 12px;
+  font-size: 28px;
+  font-weight: 560;
+  letter-spacing: -0.03em;
+  color: #fff6e4;
+}
+
+.world-frozen p {
+  margin: 0;
+  line-height: 1.55;
+  color: #eadcc4;
+}
+
+.world-frozen-until {
+  margin-top: 16px;
+  color: #e7c27a;
+  font-size: 14px;
+}

@@ -5,6 +5,7 @@
  */
 
 const { neon } = require('@neondatabase/serverless');
+const { sendIfFrozen } = require('../lib/spoop/outage');
 
 function cors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -97,6 +98,7 @@ module.exports = async function handler(req, res) {
       return await handlePlayerHistory(sql, req, res);
     } catch (err) {
       console.error('/api/player-history', err);
+      if (sendIfFrozen(res, err)) return;
       return res.status(500).json({ error: 'Failed to load history' });
     }
   }
@@ -179,6 +181,7 @@ module.exports = async function handler(req, res) {
     return res.status(200).json({ skillDeltas, bossDeltas });
   } catch (err) {
     console.error('/api/player-deltas', err);
+    if (sendIfFrozen(res, err)) return;
     return res.status(500).json({ error: 'Failed to load deltas' });
   }
 };

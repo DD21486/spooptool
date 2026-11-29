@@ -2111,6 +2111,14 @@ async function watchLive() {
   live = live && live.segs ? live : { waiting: true };
   try {
     const card = await (await fetch('/api/arena')).json();
+    if (window.SpoopFrozen && window.SpoopFrozen.is(card)) {
+      const copy = window.SpoopFrozen.text(card);
+      showCard('Paused', copy.title, '<p>' + esc(copy.message) + '</p>' + (copy.until ? '<p class="is-dim">' + esc(copy.until) + '</p>' : ''));
+      statusEl.textContent = 'Training is paused.';
+      window.SpoopFrozen.show(card);
+      livePoll = window.setTimeout(watchLive, 5 * 60 * 1000);
+      return;
+    }
     const now = Date.now();
     const last = card.last;
     const pk = card.lastPk;
@@ -2282,6 +2290,11 @@ replayBtn.addEventListener('click', () => {
 fetch('/api/spoops')
   .then((res) => res.json())
   .then((data) => {
+    if (window.SpoopFrozen && window.SpoopFrozen.is(data)) {
+      window.SpoopFrozen.show(data);
+      statusEl.textContent = 'Training is paused.';
+      return;
+    }
     spoopList = data.spoops || [];
     renderPicks(spoopList);
     showPreview.settled = false;

@@ -67,6 +67,7 @@
     <p id="trophy-empty" class="hidden py-12 text-slate-500 text-center text-sm">No characters or boss data yet. Add characters on the home page.</p>
   </div>
 
+  <script src="/js/frozen.js?v=hold"></script>
   <script>
 (function () {
   const API = typeof window !== 'undefined' && window.location && window.location.origin
@@ -185,7 +186,16 @@
     }
 
   Promise.all([
-    fetch(API + '/characters-with-snapshots').then(function (r) { if (!r.ok) throw new Error('Failed to load data'); return r.json(); }),
+    fetch(API + '/characters-with-snapshots').then(function (r) {
+      return r.json().then(function (body) {
+        if (!r.ok) {
+          var failure = new Error(body.error || 'Failed to load data');
+          failure.body = body;
+          throw failure;
+        }
+        return body;
+      });
+    }),
     fetch(API + '/characters-deltas?hours=24').then(function (r) { return r.ok ? r.json() : { deltas: [] }; })
   ])
     .then(function (results) {
@@ -315,6 +325,10 @@
     })
     .catch(function (err) {
       document.getElementById('trophy-loading').classList.add('hidden');
+      if (err.body && window.SpoopFrozen && window.SpoopFrozen.is(err.body)) {
+        window.SpoopFrozen.show(err.body);
+        return;
+      }
       var errorEl = document.getElementById('trophy-error');
       errorEl.textContent = err.message || 'Failed to load trophy room. Is the API running?';
       errorEl.classList.remove('hidden');

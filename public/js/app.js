@@ -1039,7 +1039,17 @@
         fetch(API + '/characters-deltas?bundle=1'),
         fetch(API + '/loot?leaderboard=1&bundle=1'),
       ]);
-      if (!dataRes.ok) throw new Error('Failed to load data');
+      if (!dataRes.ok) {
+        const body = await dataRes.json().catch(() => ({}));
+        if (window.SpoopFrozen && window.SpoopFrozen.is(body)) {
+          leftLoading.classList.add('hidden');
+          rightLoading.classList.add('hidden');
+          if (lootLoading) lootLoading.classList.add('hidden');
+          window.SpoopFrozen.show(body);
+          return;
+        }
+        throw new Error('Failed to load data');
+      }
       const data = await dataRes.json();
       const deltasData = await deltasRes.json().catch(() => ({}));
       const periods = deltasData.periods || {};

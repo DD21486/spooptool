@@ -3115,6 +3115,7 @@
   }
 
   function tickCountdown() {
+    if (worldFrozen) return;
     if (playing || introducing) {
       if (countdownEl) countdownEl.textContent = fightTitle;
       if (replayBtn) replayBtn.hidden = true;
@@ -3747,12 +3748,21 @@
     }
   }
 
+  let worldFrozen = false;
+
   async function loadNight() {
+    if (worldFrozen) return;
     fetchingNight = true;
     lastFetchAt = Date.now();
     try {
       const res = await fetch('/api/arena');
       const data = await res.json().catch(() => ({}));
+      if (window.SpoopFrozen && window.SpoopFrozen.is(data)) {
+        worldFrozen = true;
+        window.SpoopFrozen.show(data);
+        if (statusEl) statusEl.textContent = 'Training is paused.';
+        return;
+      }
       if (!res.ok) throw new Error(data.error || 'Could not load the Spoopfight');
       worldNowMs = Date.parse(data.now);
       simMode = !!data.useSim;
@@ -3904,7 +3914,7 @@
 
   window.setInterval(tickCountdown, 250);
   window.setInterval(() => {
-    if (playing || fetchingNight || introducing) return;
+    if (worldFrozen || playing || fetchingNight || introducing) return;
     if (Date.now() - lastFetchAt < nextPollMs()) return;
     loadNight();
   }, 5000);

@@ -991,11 +991,18 @@ function init() {
 
   fetch('/api/competitions/_?compId=' + encodeURIComponent(id))
     .then(function (res) {
-      if (res.status === 404) throw new Error('Competition not found.');
-      if (!res.ok) throw new Error('Server error (HTTP ' + res.status + ').');
-      return res.json();
+      return res.json().catch(function () { return {}; }).then(function (body) {
+        if (window.SpoopFrozen && window.SpoopFrozen.is(body)) {
+          window.SpoopFrozen.show(body);
+          return null;
+        }
+        if (res.status === 404) throw new Error('Competition not found.');
+        if (!res.ok) throw new Error(body.error || ('Server error (HTTP ' + res.status + ').'));
+        return body;
+      });
     })
     .then(function (comp) {
+      if (!comp) return;
       renderPage(comp);
     })
     .catch(function (err) {

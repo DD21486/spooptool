@@ -98,6 +98,7 @@
       </div>
     </div>
 
+    <script src="/js/frozen.js?v=hold"></script>
     <script>
       (function () {
         function escHtml(s) {
@@ -222,8 +223,14 @@
           el.innerHTML = html;
         }
         fetch('/api/competitions/_')
-          .then(function (r) { return r.json(); })
-          .then(function (comps) {
+          .then(function (r) { return r.json().then(function (body) { return { ok: r.ok, body: body }; }); })
+          .then(function (res) {
+            if (window.SpoopFrozen && window.SpoopFrozen.is(res.body)) {
+              window.SpoopFrozen.show(res.body);
+              return;
+            }
+            if (!res.ok || !Array.isArray(res.body)) throw new Error('Failed to load competitions.');
+            var comps = res.body;
             renderList(comps);
             var ended = comps.filter(function (c) { return getStatus(c) === 'ended'; });
             renderPastList(ended, '10');

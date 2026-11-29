@@ -7,6 +7,7 @@
  */
 
 const { neon } = require('@neondatabase/serverless');
+const { sendIfFrozen } = require('../lib/spoop/outage');
 
 function cors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -139,6 +140,7 @@ module.exports = async function handler(req, res) {
     return await handleList(req, res, sql);
   } catch (err) {
     console.error('/api/characters-with-snapshots', err);
+    if (sendIfFrozen(res, err)) return;
     return res.status(500).json({ error: 'Failed to load characters' });
   }
 };

@@ -1062,6 +1062,11 @@
     fetch('/api/arena?replay=1')
       .then((res) => res.json())
       .then((data) => {
+        if (window.SpoopFrozen && window.SpoopFrozen.is(data)) {
+          window.SpoopFrozen.show(data);
+          if (statusEl) statusEl.textContent = 'Training is paused.';
+          return;
+        }
         const raid = data.last && data.last.raid;
         if (raid) play(raid);
       })
@@ -1073,6 +1078,11 @@
   fetch('/api/spoops')
     .then((res) => res.json())
     .then((data) => {
+      if (window.SpoopFrozen && window.SpoopFrozen.is(data)) {
+        window.SpoopFrozen.show(data);
+        if (statusEl) statusEl.textContent = 'Training is paused.';
+        return;
+      }
       renderPicks(data.spoops || []);
     })
     .catch(() => {

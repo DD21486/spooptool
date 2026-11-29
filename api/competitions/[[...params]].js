@@ -10,6 +10,7 @@
 //   POST   /api/competitions/:id/snapshot  → fetch fresh Hiscores for all participants and store snapshots
 
 const { neon } = require('@neondatabase/serverless');
+const { sendIfFrozen } = require('../../lib/spoop/outage');
 
 // ── CORS ──────────────────────────────────────────────────────────────────────
 function cors(res) {
@@ -884,6 +885,7 @@ module.exports = async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   } catch (err) {
     console.error('/api/competitions', err);
+    if (sendIfFrozen(res, err)) return;
     return res.status(500).json({ error: 'Server error', detail: err.message });
   }
 };

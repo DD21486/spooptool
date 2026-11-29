@@ -1037,6 +1037,12 @@
       ]);
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
+        if (window.SpoopFrozen && window.SpoopFrozen.is(err)) {
+          loadingEl.classList.add('hidden');
+          showError('');
+          window.SpoopFrozen.show(err);
+          return;
+        }
         throw new Error(err.error || 'Character not found');
       }
       const data = await res.json();
