@@ -150,6 +150,8 @@ module.exports = async function handler(req, res) {
 
   if (req.query.arena_reminder === '1' || req.query.arena_reminder === 'true') {
     try {
+      const { worldHeld } = require('../../lib/spoop/hold');
+      if (worldHeld()) return res.status(200).json({ ok: true, held: true });
       const { syncWorld } = require('../spoops');
       const { load } = require('../../lib/spoop/store');
       const { nextArenaPostAt } = require('../../lib/spoop/publish');
@@ -169,8 +171,11 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    const { syncWorld } = require('../spoops');
-    await syncWorld(false);
+    const { worldHeld } = require('../../lib/spoop/hold');
+    if (!worldHeld()) {
+      const { syncWorld } = require('../spoops');
+      await syncWorld(false);
+    }
   } catch (spoopErr) {
     console.error('spoop discord', spoopErr?.message || spoopErr);
   }
@@ -430,8 +435,11 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    const { syncWorld } = require('../spoops');
-    await syncWorld(false);
+    const { worldHeld } = require('../../lib/spoop/hold');
+    if (!worldHeld()) {
+      const { syncWorld } = require('../spoops');
+      await syncWorld(false);
+    }
   } catch (spoopErr) {
     console.error('spoop discord', spoopErr?.message || spoopErr);
   }

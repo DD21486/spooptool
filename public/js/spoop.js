@@ -3790,7 +3790,9 @@
     mountDebug(state);
     const clock = document.getElementById('spoop-clock');
     if (clock) {
-      clock.textContent = (state.useSim ? 'Simulated · ' : '') + state.clockLabel;
+      clock.textContent = state.held
+        ? 'Held at ' + state.clockLabel + '. Training is paused.'
+        : (state.useSim ? 'Simulated · ' : '') + state.clockLabel;
     }
     startNextTimers();
   }

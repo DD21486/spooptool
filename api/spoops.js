@@ -4,6 +4,10 @@ const { publishEvents, publishArena, publishPk, takeDiscordQueue, deliverDiscord
 const { sendDueArenaReminders } = require('../lib/spoop/arena-reminders');
 const { syncPk } = require('../lib/spoop/pk-settle');
 const { postDuelChallenge } = require('../lib/spoop/discord');
+const { worldHeld } = require('../lib/spoop/hold');
+
+// A longer hole is an outage, not time the spoops actually lived. Skip it.
+const CATCHUP_MS = 20 * 60 * 1000;
 
 function cors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -50,7 +54,14 @@ function happenedLines(events) {
   return (events || []).map((event) => (event && event.name ? event.name + ': ' + event.text : String(event || '')));
 }
 
+function heldView(state, debug) {
+  const view = presentWorld(state, debug, []);
+  view.held = true;
+  return view;
+}
+
 async function syncWorld(debug) {
+  if (worldHeld()) return heldView(await load(), debug);
   try {
     await sendDueArenaReminders(new Date());
   } catch (err) {
@@ -75,7 +86,20 @@ async function syncWorld(debug) {
   }
   const changedGear = events.length > 0;
   if (!state.useSim) {
-    events = events.concat(advance(state, new Date()));
+    const now = new Date();
+    const clock = new Date(state.clock);
+    const gap = now - clock;
+    if (gap > CATCHUP_MS) {
+      state.clock = now.toISOString();
+      const saved = await save(state, expected);
+      if (!saved) return presentWorld(await load(), debug, []);
+      return presentWorld(state, debug, []);
+    }
+    const upcoming = nextEventAfter(clock, state);
+    if (!changedGear && !(upcoming && upcoming.when <= now)) {
+      return presentWorld(state, debug, []);
+    }
+    events = events.concat(advance(state, now));
     noteOddsHour(state, new Date(state.clock));
     const claimed = takeDiscordQueue(state, events);
     const saved = await save(state, expected);
@@ -94,6 +118,9 @@ async function syncWorld(debug) {
 async function handlePost(req) {
   const body = await readBody(req);
   const action = body.action;
+  if (worldHeld() && action !== 'arena-test' && action !== 'raid-test') {
+    return { status: 409, payload: { error: 'The world is held at the last save. Nothing can change it.' } };
+  }
   if (action === 'arena-test') {
     const state = await load();
     const seed = String(body.seed || '').trim().slice(0, 80) || String(Date.now());
@@ -391,6 +418,12 @@ async function handleArena(req, res) {
     if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
     res.setHeader('Cache-Control', 'private, no-store');
     const replay = req.query.replay === '1' || req.query.replay === 'true';
+    if (worldHeld()) {
+      if (replay) return res.status(200).json(Object.assign({ held: true }, await replaySnapshot()));
+      const card = await peekArenaCard();
+      if (!card) return res.status(503).json({ error: 'The saved world is not available.' });
+      return res.status(200).json(Object.assign({}, card, { held: true, serverNow: new Date().toISOString() }));
+    }
     if (replay) return res.status(200).json(await replaySnapshot());
     let card = await peekArenaCard();
     if (cardNeedsSync(card)) {
@@ -414,12 +447,12 @@ async function handleDuel(req, res) {
     const view = await locked(async () => {
       let state = await load();
       const pending = state && state.pk && state.pk.staked && state.pk.watch === token ? state.pk : null;
-      if (pending && new Date(pending.fightAt) <= new Date()) {
+      if (!worldHeld() && pending && new Date(pending.fightAt) <= new Date()) {
         await syncPk(new Date());
         state = await load();
       }
       const result = state && state.lastPk && state.lastPk.staked && state.lastPk.watch === token ? state.lastPk : null;
-      if (result && result.needsPost && new Date(result.revealAt || 0) <= new Date() && await publishPk(state)) {
+      if (!worldHeld() && result && result.needsPost && new Date(result.revealAt || 0) <= new Date() && await publishPk(state)) {
         keepReminderMarks(state);
         await save(state, state.clock);
         state = await load();
