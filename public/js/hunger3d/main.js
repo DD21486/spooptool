@@ -46,7 +46,6 @@ let byId = new Map();
 let shots = [];
 let t = 0;
 let playing = false;
-let speed = 1;
 let mode = 'cinematic';
 let followId = null;
 let shotIndex = -1;
@@ -1162,7 +1161,7 @@ function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   if (game) {
-    if (playing && t < game.duration) t = Math.min(game.duration, t + dt * speed);
+    if (playing && t < game.duration) t = Math.min(game.duration, t + dt);
     world.update(dt);
     view.update(t);
     poseActors(dt);
@@ -1211,7 +1210,6 @@ $('hg-scrub').addEventListener('input', (ev) => {
     $('hg-card').hidden = true;
   }
 });
-$('hg-speed').addEventListener('change', (ev) => { speed = Number(ev.target.value) || 1; });
 $('hg-new').addEventListener('click', () => {
   const seed = $('hg-seed').value.trim() || randomSeed();
   $('hg-seed').value = seed;
