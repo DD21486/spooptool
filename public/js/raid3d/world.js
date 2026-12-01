@@ -632,7 +632,7 @@ export function createWorld(canvas) {
   let currentId = '';
 
   function setScene(id) {
-    const themeId = THEMES[id] ? id : 'grass';
+    const themeId = THEMES[id] || built.has(id) ? id : 'grass';
     if (themeId === currentId) return;
     if (current) scene.remove(current.group);
     if (!built.has(themeId)) {
@@ -780,16 +780,28 @@ export function createWorld(canvas) {
     renderer.render(ps1Scene, ps1Camera);
   }
 
+  const home = { pos: HOME.pos.clone(), target: HOME.target.clone() };
+
   return {
     renderer,
     scene,
     camera,
     controls,
+    sun,
+    hemi,
     resize,
     render,
     setScene,
     update,
     get sceneId() { return currentId; },
+    // A page that builds its own map hands over the group and a theme ({ sky, fog, hemi, sun }).
+    addScene(id, theme, group) {
+      built.set(id, { theme, group, lights: [], liquid: null, particles: null });
+    },
+    setHome(pos, target) {
+      home.pos.copy(pos);
+      home.target.copy(target);
+    },
     setPixel(on) {
       pixel = !!on;
       resize();
@@ -799,8 +811,8 @@ export function createWorld(canvas) {
       resize();
     },
     resetCamera() {
-      camera.position.copy(HOME.pos);
-      controls.target.copy(HOME.target);
+      camera.position.copy(home.pos);
+      controls.target.copy(home.target);
       controls.update();
     },
   };

@@ -1,5 +1,5 @@
 const { load, save, keepReminderMarks, peekArenaCard, peekDuelFlags, peekDuelState, loadReplays, attachReplays } = require('../lib/spoop/store');
-const { advance, openCrate, openHeldCrate, openMegaChest, useLamp, sellBankItem, sellJackpot, equipBankItem, unequipItem, applyWearRules, setCombatBuild, setTrainingFocus, setAutoSell, setEquipMode, issueDuel, cancelDuel, declineDuel, acceptDuel, presentWorld, presentDuelWatch, nextEventAfter, STARTER_NAME, createWorld, hashString, mulberry32, arenaSnapshot, noteOddsHour, testArena, testRaid, testRaidNight } = require('../lib/spoop/engine');
+const { advance, openCrate, openHeldCrate, openMegaChest, useLamp, sellBankItem, sellJackpot, equipBankItem, unequipItem, applyWearRules, setCombatBuild, setTrainingFocus, setAutoSell, setEquipMode, issueDuel, cancelDuel, declineDuel, acceptDuel, presentWorld, presentDuelWatch, nextEventAfter, hungerNightBetween, STARTER_NAME, createWorld, hashString, mulberry32, arenaSnapshot, noteOddsHour, testArena, testRaid, testRaidNight } = require('../lib/spoop/engine');
 const { publishEvents, publishArena, publishPk, takeDiscordQueue, deliverDiscord } = require('../lib/spoop/publish');
 const { sendDueArenaReminders } = require('../lib/spoop/arena-reminders');
 const { syncPk } = require('../lib/spoop/pk-settle');
@@ -9,6 +9,8 @@ const { sendIfFrozen } = require('../lib/spoop/outage');
 
 // A longer hole is an outage, not time the spoops actually lived. Skip it.
 const CATCHUP_MS = 20 * 60 * 1000;
+// A hunger games caught inside that hole still runs, if it started no longer ago than this.
+const HUNGER_LATE_MS = 60 * 60 * 1000;
 
 function cors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -90,7 +92,10 @@ async function syncWorld(debug) {
     const now = new Date();
     const clock = new Date(state.clock);
     const gap = now - clock;
-    if (gap > CATCHUP_MS) {
+    const missedHunger = gap > CATCHUP_MS ? hungerNightBetween(clock, now, state) : null;
+    if (missedHunger && now - missedHunger < HUNGER_LATE_MS) {
+      state.clock = new Date(missedHunger.getTime() - 1000).toISOString();
+    } else if (gap > CATCHUP_MS) {
       state.clock = now.toISOString();
       const saved = await save(state, expected);
       if (!saved) return presentWorld(await load(), debug, []);

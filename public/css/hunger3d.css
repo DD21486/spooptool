@@ -1,0 +1,382 @@
+/* The Spoop Games: the raid3d frame dressed in bronze and ember, with a big countdown,
+   letterbox bars for the opening, slim tribute cards and a portrait for every fallen spoop. */
+.hg-page {
+  --hg-gold: #d6ad52;
+  --hg-gold-dim: #8a6a2a;
+  --hg-ember: #ff7a2a;
+  --hg-ink: rgba(12, 10, 8, 0.86);
+}
+
+/* Letterbox bars while the countdown pans around; the HUD steps out of the way. */
+.hg-page .r3d-stage::before,
+.hg-page .r3d-stage::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  z-index: 15;
+  background: #000;
+  pointer-events: none;
+  transition: height 0.9s ease;
+}
+.hg-page .r3d-stage::before { top: 0; }
+.hg-page .r3d-stage::after { bottom: 0; }
+.hg-page.is-opening .r3d-stage::before,
+.hg-page.is-opening .r3d-stage::after { height: 9%; }
+.hg-page .hg-party,
+.hg-page .hg-feed,
+.hg-page .hg-mini,
+.hg-page .hg-hud,
+.hg-page .r3d-overlay { transition: opacity 0.6s ease; }
+.hg-page .r3d-view { transition: opacity 0.6s ease; }
+.hg-page.is-opening .hg-party,
+.hg-page.is-opening .hg-feed,
+.hg-page.is-opening .hg-mini,
+.hg-page.is-opening .hg-hud,
+.hg-page.is-opening .r3d-view { opacity: 0; pointer-events: none; }
+
+/* ---- Tribute cards: slim, top left ---- */
+.hg-party {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 5;
+  display: grid;
+  grid-template-rows: repeat(16, auto);
+  grid-auto-flow: column;
+  grid-auto-columns: 138px;
+  gap: 2px;
+  font-family: "RuneScape Plain 12", "RuneScape", sans-serif;
+}
+.hg-party[hidden] { display: none; }
+/* Live, before the game: the backdrop is a stand-in, so only the card says anything. */
+.hg-page.is-waiting .hg-countdown,
+.hg-page.is-waiting .hg-hud,
+.hg-page.is-waiting .hg-mini,
+.hg-page.is-waiting .hg-feed,
+.hg-page.is-waiting .hg-fallen,
+.hg-page.is-waiting .r3d-transport { display: none; }
+.hg-tribute {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 6px 0 0;
+  overflow: hidden;
+  text-align: left;
+  font: inherit;
+  color: #f0e6cc;
+  background: var(--hg-ink);
+  border: 1px solid #2a2218;
+  border-left: 3px solid var(--style, var(--hg-gold-dim));
+  cursor: pointer;
+}
+.hg-tribute:hover { border-color: var(--hg-gold-dim); border-left-color: var(--style, var(--hg-gold)); }
+.hg-tribute.is-melee { --style: #c2492e; }
+.hg-tribute.is-ranged { --style: #5aa83e; }
+.hg-tribute.is-magic { --style: #4a7ed8; }
+.hg-tribute img {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  object-fit: cover;
+  object-position: 50% 30%;
+  background: radial-gradient(circle at 50% 40%, #4a3a22, #1a140c);
+  image-rendering: pixelated;
+}
+.hg-tribute span {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  line-height: 1;
+  text-shadow: 1px 1px 0 #000;
+}
+.hg-tribute em {
+  flex: 0 0 auto;
+  font-style: normal;
+  font-size: 11px;
+  color: var(--hg-gold);
+  text-shadow: 1px 1px 0 #000;
+}
+.hg-tribute i {
+  position: absolute;
+  left: 22px;
+  right: 0;
+  bottom: 2px;
+  height: 3px;
+  background: #5a0f0a;
+}
+.hg-tribute u {
+  position: absolute;
+  left: 22px;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: #0d2630;
+}
+.hg-tribute u b { position: absolute; inset: 0 auto 0 0; background: #3fb4dc; transition: width 0.2s linear; }
+.hg-tribute.is-praying u b { background: #8fe4ff; box-shadow: 0 0 4px #5fd0ff; }
+.hg-tribute.is-dead u { display: none; }
+.hg-tribute i b { position: absolute; inset: 0 auto 0 0; background: #3fbf3f; transition: width 0.2s linear; }
+.hg-tribute.is-low i b { background: #e0a020; }
+.hg-tribute.is-follow { border-color: var(--hg-gold); box-shadow: 0 0 0 1px var(--hg-gold), 0 0 10px rgba(214, 173, 82, 0.45); }
+.hg-tribute.is-dead { opacity: 0.5; }
+.hg-tribute.is-dead img { filter: grayscale(1) brightness(0.7); }
+.hg-tribute.is-dead span { color: #8a8070; text-decoration: line-through; text-decoration-color: rgba(255, 90, 60, 0.7); }
+.hg-tribute.is-dead i { display: none; }
+.hg-tribute.is-dead::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 22px;
+  height: 22px;
+  background:
+    linear-gradient(45deg, transparent 44%, #d23a2a 44%, #d23a2a 56%, transparent 56%),
+    linear-gradient(-45deg, transparent 44%, #d23a2a 44%, #d23a2a 56%, transparent 56%);
+}
+
+/* ---- Top HUD ---- */
+.hg-hud {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  z-index: 5;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: stretch;
+  background: var(--hg-ink);
+  border: 1px solid var(--hg-gold-dim);
+  box-shadow: 0 0 0 1px #000, 0 6px 18px rgba(0, 0, 0, 0.45);
+  font-family: "RuneScape Plain 12", "RuneScape", sans-serif;
+  color: #f0e6cc;
+  text-shadow: 1px 1px 0 #000;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.hg-hud-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 82px;
+  padding: 3px 14px 4px;
+}
+.hg-hud-cell + .hg-hud-cell { border-left: 1px solid rgba(214, 173, 82, 0.3); }
+.hg-hud-cell small { font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--hg-gold); }
+.hg-hud-cell span { font-size: 14px; font-variant-numeric: tabular-nums; }
+.hg-hud-cell.is-main b {
+  font-family: "RuneScape Bold 12", "RuneScape", sans-serif;
+  font-size: 24px;
+  font-weight: normal;
+  line-height: 1;
+  color: var(--hg-ember);
+}
+#hg-fog { color: #d4b0ff; }
+
+/* ---- Countdown ---- */
+.hg-countdown {
+  position: absolute;
+  bottom: calc(9% + 18px);
+  left: 50%;
+  z-index: 20;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  font-family: "RuneScape Bold 12", "RuneScape", sans-serif;
+  text-shadow: 3px 3px 0 #000;
+}
+.hg-countdown[hidden] { display: none; }
+.hg-cd-title {
+  margin: 0 0 8px;
+  font-size: 22px;
+  letter-spacing: 0.4em;
+  text-transform: uppercase;
+  color: var(--hg-gold);
+}
+.hg-cd-dial { position: relative; width: 150px; height: 150px; display: grid; place-items: center; }
+.hg-cd-ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); filter: drop-shadow(0 0 10px rgba(255, 122, 42, 0.5)); }
+.hg-cd-ring circle { fill: rgba(10, 8, 6, 0.3); stroke-width: 4; }
+.hg-cd-ring circle.is-track { stroke: rgba(214, 173, 82, 0.25); }
+.hg-cd-ring circle.is-left { fill: none; stroke: var(--hg-gold); stroke-dasharray: 289; stroke-linecap: butt; }
+.hg-cd-num {
+  position: relative;
+  font-size: 100px;
+  line-height: 1;
+  color: #fff4d6;
+  text-shadow: 4px 4px 0 #000, 0 0 24px rgba(255, 170, 60, 0.6);
+  animation: hg-tick 0.9s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.hg-countdown.is-final .hg-cd-num { color: var(--hg-ember); text-shadow: 4px 4px 0 #000, 0 0 30px rgba(255, 90, 20, 0.85); }
+.hg-countdown.is-final .hg-cd-ring circle.is-left { stroke: var(--hg-ember); }
+.hg-cd-kicker {
+  margin: 10px 0 0;
+  font-size: 16px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: #f0e6cc;
+}
+.hg-countdown.is-go .hg-cd-title,
+.hg-countdown.is-go .hg-cd-dial { display: none; }
+.hg-countdown.is-go .hg-cd-kicker {
+  font-size: 54px;
+  letter-spacing: 0.12em;
+  color: var(--hg-ember);
+  text-shadow: 4px 4px 0 #000, 0 0 30px rgba(255, 110, 30, 0.8);
+  animation: hg-go 0.7s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+@keyframes hg-tick { from { transform: scale(1.6); opacity: 0; } }
+@keyframes hg-go { from { transform: scale(2.2); letter-spacing: 0.5em; opacity: 0; } }
+
+/* ---- A fallen tribute ---- */
+.hg-fallen {
+  position: absolute;
+  top: 64px;
+  left: 50%;
+  z-index: 18;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 20px 10px 10px;
+  background: linear-gradient(90deg, rgba(10, 8, 6, 0.92), rgba(30, 14, 8, 0.86));
+  border: 1px solid var(--hg-gold-dim);
+  box-shadow: 0 0 0 1px #000, 0 10px 30px rgba(0, 0, 0, 0.55);
+  font-family: "RuneScape Plain 12", "RuneScape", sans-serif;
+  color: #f0e6cc;
+  text-shadow: 1px 1px 0 #000;
+  pointer-events: none;
+  animation: hg-fall-in 0.5s ease-out;
+}
+.hg-fallen[hidden] { display: none; }
+.hg-fallen-frame {
+  width: 96px;
+  height: 96px;
+  border: 2px solid var(--hg-gold);
+  box-shadow: inset 0 0 0 2px #000, 0 0 16px rgba(214, 173, 82, 0.35);
+  background: radial-gradient(circle at 50% 40%, #6a8ab8, #1a2438 75%);
+  overflow: hidden;
+}
+.hg-fallen-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 30%;
+  image-rendering: pixelated;
+  transition: filter 1.2s ease;
+}
+.hg-fallen.is-grey .hg-fallen-frame img { filter: grayscale(1) contrast(1.1); }
+.hg-fallen-copy { display: flex; flex-direction: column; gap: 1px; }
+.hg-fallen-copy small { font-size: 11px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--hg-ember); }
+.hg-fallen-copy b { font-family: "RuneScape Bold 12", "RuneScape", sans-serif; font-size: 24px; font-weight: normal; color: #fff4d6; }
+.hg-fallen-copy em { font-style: normal; font-size: 12px; color: #9a9080; }
+.hg-fallen-copy span { font-size: 13px; color: #e8dcc0; }
+.hg-fallen-copy strong { margin-top: 3px; font-weight: normal; font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--hg-gold); }
+@keyframes hg-fall-in { from { transform: translate(-50%, -14px) scale(0.94); } }
+
+/* ---- Feed, minimap, crate pops ---- */
+.hg-feed {
+  width: min(420px, calc(100% - 220px));
+  background: rgba(12, 10, 8, 0.62);
+  border-color: rgba(214, 173, 82, 0.25);
+}
+.hg-feed time { color: #9a9280; font-variant-numeric: tabular-nums; margin-right: 4px; }
+.hg-feed .is-kill { color: #ff7a6a; }
+.hg-feed .is-loot { color: #9fd8ff; }
+.hg-feed .is-trap { color: #ffb45a; }
+.hg-feed .is-fog, .hg-feed .is-feast { color: #d4b0ff; }
+.hg-feed .is-win { color: #ffff00; }
+.hg-feed .is-escape, .hg-feed .is-flee, .hg-feed .is-lost { color: #c8d4a0; }
+.hg-feed .is-turn { color: #ffb070; }
+.hg-feed .is-pray { color: #8fd8ff; }
+.hg-feed .is-drop { color: #ffcf6a; }
+
+.hg-mini {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;
+  border: 3px solid var(--hg-gold-dim);
+  box-shadow: 0 0 0 1px #000, 0 4px 14px rgba(0, 0, 0, 0.45);
+  background: #2a2a2a;
+  pointer-events: none;
+}
+
+.hg-page .r3d-view { top: auto; bottom: 204px; z-index: 16; }
+
+.hg-pop { color: #ffff00; font-size: 13px; white-space: nowrap; }
+.hg-pop.is-left { color: #b8b0a0; }
+.hg-pop.is-drop { font-size: 15px; font-weight: 700; }
+.hg-pop.is-drop.is-left { color: #d8cfbc; }
+.hg-drop-tag { font-size: 12px; letter-spacing: 0.02em; }
+.hg-drop-tag.is-dragon, .hg-pop.is-drop.is-dragon:not(.is-left) { color: #ff8a5a; }
+.hg-drop-tag.is-barrows, .hg-pop.is-drop.is-barrows:not(.is-left) { color: #a8ffcc; }
+.hg-drop-tag.is-raid, .hg-pop.is-drop.is-raid:not(.is-left) { color: #e0a4ff; }
+
+.r3d-splat.is-zone::before { background: #6a3ac8; border-color: #2a0e5a; }
+.r3d-splat.is-trap::before { background: #b86a14; border-color: #4a2602; }
+.r3d-splat.is-prayed::before { border-color: #7fd8ff; box-shadow: 0 0 6px rgba(110, 200, 255, 0.8), inset -3px -3px 0 rgba(0, 0, 0, 0.25); }
+
+/* Protection prayers over the head, and a glow on the name while a boost is on. */
+.hg-overhead {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-bottom: 1px;
+  border-radius: 50%;
+  border: 2px solid #c9d8e0;
+  background: radial-gradient(circle at 50% 40%, #3a4a52, #141c20);
+  box-shadow: 0 0 6px rgba(140, 210, 255, 0.7);
+  font-style: normal;
+  font-size: 12px;
+  line-height: 1;
+  color: #eaf6ff;
+  text-shadow: 0 0 3px #5fd0ff;
+}
+.hg-overhead[hidden] { display: none; }
+.hg-overhead.is-melee::before { content: '\2694'; }
+.hg-overhead.is-ranged::before { content: '\27B6'; }
+.hg-overhead.is-magic::before { content: '\2726'; }
+.r3d-tag.is-hidden .r3d-tag-name { color: #b8c4a8; font-style: italic; opacity: 0.75; }
+.r3d-tag.is-hidden .r3d-tag-name::after { content: ' (hidden)'; font-size: 10px; color: #9aa88a; }
+.r3d-splat.is-sneak::before { background: #e0a020; border-color: #6a4002; box-shadow: 0 0 8px rgba(255, 200, 80, 0.9), inset -3px -3px 0 rgba(0, 0, 0, 0.25); }
+.hg-feed .is-hide, .hg-feed .is-sneak { color: #b8c4a8; font-style: italic; }
+.hg-feed .is-ambush { color: #ffcf5a; }
+.r3d-tag.is-boost .r3d-tag-name { color: #fff6b0; text-shadow: 0 0 6px #ffe070, 1px 1px 0 #000; }
+
+/* ---- Victor ---- */
+.hg-card { pointer-events: auto; z-index: 30; }
+.hg-card .r3d-card-copy { width: min(480px, calc(100vw - 32px)); border-color: var(--hg-gold-dim); }
+.hg-card .r3d-card-kicker { letter-spacing: 0.24em; color: var(--hg-ember); }
+.hg-card .r3d-card-title { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 28px; color: #fff4d6; }
+.hg-victor {
+  width: 110px;
+  height: 110px;
+  object-fit: cover;
+  object-position: 50% 30%;
+  border: 2px solid var(--hg-gold);
+  background: radial-gradient(circle at 50% 40%, #d6ad52, #3a2a10 75%);
+  image-rendering: pixelated;
+}
+.hg-card .r3d-card-body ul.hg-standings { columns: 1; }
+.hg-standings li { padding: 1px 0; align-items: center; }
+.hg-standings li img { width: 18px; height: 18px; object-fit: cover; object-position: 50% 30%; margin-right: 5px; vertical-align: middle; image-rendering: pixelated; }
+
+@media (max-width: 640px) {
+  .hg-party { grid-auto-columns: 112px; }
+  .hg-mini { width: 110px; height: 110px; }
+  .hg-hud { top: auto; bottom: 10px; }
+  .hg-cd-dial { width: 150px; height: 150px; }
+  .hg-cd-num { font-size: 92px; }
+  .hg-countdown.is-go .hg-cd-kicker { font-size: 32px; }
+}

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <title>The Spoop Games – SpoopTool</title>
+  <link rel="stylesheet" href="/css/runescape-fonts.css" />
+  <link rel="stylesheet" href="/css/arena.css" />
+  <link rel="stylesheet" href="/css/raid3d.css" />
+  <link rel="stylesheet" href="/css/hunger3d.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body class="arena-page r3d-page hg-page is-test">
+  <header class="arena-bar">
+    <a href="/spoop.html" class="r3d-back r3d-home">&larr; Spoop</a>
+    <div class="pit-controls">
+      <label>Seed <input id="hg-seed" type="text" autocomplete="off" spellcheck="false" /></label>
+      <label>Spoops
+        <select id="hg-count">
+          <option value="6">6</option>
+          <option value="8">8</option>
+          <option value="10">10</option>
+          <option value="12" selected>12</option>
+          <option value="16">16</option>
+        </select>
+      </label>
+      <label>Speed
+        <select id="hg-speed">
+          <option value="0.5">Slow</option>
+          <option value="1" selected>Normal</option>
+          <option value="2">2x</option>
+          <option value="4">4x</option>
+          <option value="8">8x</option>
+        </select>
+      </label>
+      <button type="button" id="hg-new">Start</button>
+      <button type="button" id="hg-reroll">New seed</button>
+      <p id="hg-status" class="r3d-status"></p>
+    </div>
+  </header>
+  <main id="hg-stage" class="r3d-stage" aria-label="Hunger games">
+    <canvas id="hg-canvas" class="r3d-canvas"></canvas>
+    <div id="hg-overlay" class="r3d-overlay" aria-hidden="true"></div>
+    <div id="hg-party" class="hg-party" aria-label="Spoops"></div>
+    <div class="hg-hud" aria-live="polite">
+      <div class="hg-hud-cell"><small>Time</small><span id="hg-time">0:00</span></div>
+      <div class="hg-hud-cell is-main"><small>Spoops</small><b id="hg-left"></b></div>
+      <div class="hg-hud-cell"><small>Fog</small><span id="hg-fog"></span></div>
+    </div>
+    <div id="hg-countdown" class="hg-countdown" hidden>
+      <p class="hg-cd-title">The Spoop Games</p>
+      <div class="hg-cd-dial">
+        <svg class="hg-cd-ring" viewBox="0 0 100 100" aria-hidden="true">
+          <circle cx="50" cy="50" r="46" class="is-track"></circle>
+          <circle cx="50" cy="50" r="46" class="is-left"></circle>
+        </svg>
+        <span class="hg-cd-num"></span>
+      </div>
+      <p class="hg-cd-kicker"></p>
+    </div>
+    <div id="hg-fallen" class="hg-fallen" hidden></div>
+    <ol id="hg-feed" class="r3d-log hg-feed"></ol>
+    <canvas id="hg-mini" class="hg-mini" width="180" height="180" aria-label="Map"></canvas>
+    <div id="hg-card" class="r3d-card hg-card" hidden>
+      <div class="r3d-card-copy">
+        <p class="r3d-card-kicker"></p>
+        <p class="r3d-card-title"></p>
+        <div class="r3d-card-body"></div>
+      </div>
+    </div>
+    <div class="r3d-view">
+      <label><input type="checkbox" id="hg-pixel" checked> Pixel</label>
+      <label><input type="checkbox" id="hg-ps1" checked> PS1</label>
+      <label><input type="checkbox" id="hg-names" checked> Names</label>
+      <button type="button" id="hg-sound" class="r3d-sound" aria-label="Toggle sound" title="Sound">
+        <svg class="icon-on" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 9.2h3.4L12 4.8v14.4l-4.6-4.4H4z"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M15.2 9.1a3.6 3.6 0 0 1 0 5.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M17.5 6.8a6.6 6.6 0 0 1 0 10.4"/></svg>
+        <svg class="icon-off" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 9.2h3.4L12 4.8v14.4l-4.6-4.4H4z"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M16 9.2l4.6 5.6M20.6 9.2 16 14.8"/></svg>
+      </button>
+      <div class="r3d-cams" role="group" aria-label="Camera">
+        <button type="button" data-cam="cinematic" aria-pressed="true">Cinematic</button>
+        <button type="button" data-cam="behind" aria-pressed="false" title="Third person, right behind a spoop. Click a tribute card to pick who.">Behind</button>
+        <button type="button" data-cam="free" aria-pressed="false" title="Drag to orbit, scroll to zoom. WASD to move, Q/E down/up, Shift to go faster.">Free cam</button>
+      </div>
+    </div>
+  </main>
+  <footer class="r3d-transport">
+    <button type="button" id="hg-pause" aria-label="Pause">Pause</button>
+    <input type="range" id="hg-scrub" min="0" max="600" step="0.05" value="0" aria-label="Game timeline" />
+    <span id="hg-clock" class="r3d-clock">0:00</span>
+  </footer>
+  <script src="/js/hunger/sim.js"></script>
+  <script type="module" src="/js/hunger3d/main.js"></script>
+</body>
+</html>

@@ -2145,6 +2145,11 @@ async function watchLive() {
       return;
     }
     const pkLive = onAir(pk);
+    const hungerOn = last && last.kind === 'hunger' && now < Date.parse(last.revealAt || last.at) + 20000;
+    if (!pkLive && (hungerOn || card.nextKind === 'hunger')) {
+      location.replace('/hunger3d.html?live');
+      return;
+    }
     const arenaLive = onAir(last);
     const playPk = pkLive && (!arenaLive || Date.parse(pk.at) >= Date.parse(last.at));
     if (!pkLive && !arenaLive && card.nextAt && Date.parse(card.nextAt) > now) {
