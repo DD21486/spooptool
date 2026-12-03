@@ -1,4 +1,4 @@
-const { load, save, keepReminderMarks, peekArenaCard, peekDuelFlags, peekDuelState, loadReplays, attachReplays } = require('../lib/spoop/store');
+const { load, save, keepReminderMarks, peekArenaCard, saveArenaCard, peekDuelFlags, peekDuelState, loadReplays, attachReplays } = require('../lib/spoop/store');
 const { advance, openCrate, openHeldCrate, openMegaChest, useLamp, sellBankItem, sellJackpot, equipBankItem, unequipItem, applyWearRules, setCombatBuild, setTrainingFocus, setAutoSell, setEquipMode, issueDuel, cancelDuel, declineDuel, acceptDuel, presentWorld, presentDuelWatch, nextEventAfter, hungerNightBetween, STARTER_NAME, createWorld, hashString, mulberry32, arenaSnapshot, noteOddsHour, testArena, testRaid, testRaidNight } = require('../lib/spoop/engine');
 const { publishEvents, publishArena, publishPk, takeDiscordQueue, deliverDiscord } = require('../lib/spoop/publish');
 const { sendDueArenaReminders } = require('../lib/spoop/arena-reminders');
@@ -7,9 +7,11 @@ const { postDuelChallenge } = require('../lib/spoop/discord');
 const { worldHeld } = require('../lib/spoop/hold');
 const { sendIfFrozen } = require('../lib/spoop/outage');
 
-// A longer hole is an outage, not time the spoops actually lived. Skip it.
-const CATCHUP_MS = 20 * 60 * 1000;
-// A hunger games caught inside that hole still runs, if it started no longer ago than this.
+// GitHub delivers the 5-minute schedule only a few times a day. A hole that
+// size is still the spoops' day, so play it and post it. A multi-day outage
+// is not: jump ahead instead of replaying the freeze.
+const CATCHUP_MS = 30 * 60 * 60 * 1000;
+// A hunger games caught inside a real outage still runs, if it started no longer ago than this.
 const HUNGER_LATE_MS = 60 * 60 * 1000;
 
 function cors(res) {
@@ -63,6 +65,37 @@ function heldView(state, debug) {
   return view;
 }
 
+// The live pages only advance when the card says a tick is due. Record that
+// time without rewriting the world.
+async function stampTick(state, upcoming) {
+  const want = upcoming && upcoming.when ? upcoming.when.toISOString() : '';
+  let card = null;
+  try {
+    card = await peekArenaCard();
+  } catch (err) {
+    console.error('arena card', err && err.message ? err.message : err);
+    return;
+  }
+  if (card && card.tickAt === want) return;
+  try {
+    await saveArenaCard(state);
+  } catch (err) {
+    console.error('arena card', err && err.message ? err.message : err);
+  }
+}
+
+// Post anything still queued, then save the shorter queue. A sync that has no
+// new tick still has to finish this, or a partial send sits there forever.
+async function drainDiscord(state, expected) {
+  if (!state || !Array.isArray(state.discordQueue) || !state.discordQueue.length) return expected;
+  const claimed = takeDiscordQueue(state, []);
+  const saved = await save(state, expected);
+  if (!saved) return null;
+  const delivered = await deliverDiscord(state, claimed);
+  if (delivered || (state.discordQueue && state.discordQueue.length)) await save(state, state.clock);
+  return state.clock;
+}
+
 async function syncWorld(debug) {
   if (worldHeld()) return heldView(await load(), debug);
   try {
@@ -96,13 +129,19 @@ async function syncWorld(debug) {
     if (missedHunger && now - missedHunger < HUNGER_LATE_MS) {
       state.clock = new Date(missedHunger.getTime() - 1000).toISOString();
     } else if (gap > CATCHUP_MS) {
+      const drained = await drainDiscord(state, expected);
+      if (drained == null) return presentWorld(await load(), debug, []);
+      expected = drained;
       state.clock = now.toISOString();
       const saved = await save(state, expected);
       if (!saved) return presentWorld(await load(), debug, []);
       return presentWorld(state, debug, []);
     }
-    const upcoming = nextEventAfter(clock, state);
+    const upcoming = nextEventAfter(new Date(state.clock), state);
     if (!changedGear && !(upcoming && upcoming.when <= now)) {
+      const drained = await drainDiscord(state, expected);
+      if (drained == null) return presentWorld(await load(), debug, []);
+      await stampTick(state, upcoming);
       return presentWorld(state, debug, []);
     }
     events = events.concat(advance(state, now));
@@ -404,6 +443,10 @@ function cardNeedsSync(card) {
   if (Number.isFinite(specialAt) && specialAt <= Date.now() + 20000) return true;
   const pkAt = card.pk && Date.parse(card.pk.fightAt || '');
   if (Number.isFinite(pkAt) && pkAt <= Date.now() + 20000) return true;
+  // Training ticks are what the Discord feed is made of. The live pages poll
+  // this card, so a due tick has to advance the world or the feed stays quiet.
+  const tickAt = Date.parse(card.tickAt || '');
+  if (Number.isFinite(tickAt) && tickAt <= Date.now()) return true;
   return false;
 }
 

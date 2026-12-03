@@ -155,10 +155,17 @@ module.exports = async function handler(req, res) {
       const { syncWorld } = require('../spoops');
       const { load } = require('../../lib/spoop/store');
       const { nextArenaPostAt } = require('../../lib/spoop/publish');
+      const { nextEventAfter } = require('../../lib/spoop/engine');
       const pk = await syncPk(new Date());
       await syncWorld(false);
-      const next = nextArenaPostAt(await load());
-      const nextPostIn = next ? Math.max(1, Math.ceil((new Date(next).getTime() - Date.now()) / 1000)) : null;
+      const state = await load();
+      const times = [];
+      const arenaAt = nextArenaPostAt(state);
+      if (arenaAt) times.push(new Date(arenaAt).getTime());
+      const ev = nextEventAfter(new Date(state.clock), state);
+      if (ev) times.push(ev.when.getTime());
+      const soon = times.filter((t) => Number.isFinite(t) && t > Date.now()).sort((a, b) => a - b)[0];
+      const nextPostIn = soon ? Math.max(1, Math.ceil((soon - Date.now()) / 1000)) : null;
       return res.status(200).json({ ok: true, pk, nextPostIn });
     } catch (err) {
       console.error('arena reminder', err);

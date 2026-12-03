@@ -1,12 +1,11 @@
-# Every 5 minutes. GitHub drops a every-minute schedule, and this run also
-# advances the world so hourly spoop posts are not left until the long snapshot.
-# During a raid the endpoint answers with nextPostIn, and the run stays to call
-# back right when each per-boss Discord post is due.
+# GitHub delivers this schedule only a few times a day, and it drops runs that
+# land on the top of the hour first. The API replays up to 30 hours when a run
+# does land, and this job stays up for a post due within 10 minutes.
 name: Arena reminders
 
 on:
   schedule:
-    - cron: '*/5 * * * *'
+    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
 
 concurrency:
