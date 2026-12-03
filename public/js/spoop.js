@@ -2034,49 +2034,93 @@
     return '<section class="spoop-feuds"><h3>Bad blood</h3><ul>' + rows + '</ul></section>';
   }
 
-  function renderDetail(state) {
-    const root = document.getElementById('spoop-root');
-    const params = new URLSearchParams(window.location.search);
-    const name = params.get('name') || 'SpoopSpooply';
-    const spoop = findSpoop(state.spoops, name);
-    if (!spoop) {
-      root.innerHTML = '<p class="text-slate-400">No spoop named ' + escapeHtml(name) + '.</p>';
-      return;
+  const BANK_SORTS = [
+    ['power', 'Power #'],
+    ['type', 'Item type'],
+    ['style', 'Attack/Def style'],
+    ['alpha', 'A → Z'],
+  ];
+  const WEAPON_TYPE_ORDER = ['dagger', 'sword', 'longsword', 'scimitar', 'mace', 'shortbow', 'staff'];
+  const ARMOR_TYPE_ORDER = ['head', 'body', 'legs', 'shield', 'boots', 'gloves', 'cape', 'neck', 'ammo', 'ring', 'belt', 'companion'];
+  const STYLE_GROUPS = [
+    ['melee', 'Melee'],
+    ['ranged', 'Ranged'],
+    ['magic', 'Magic'],
+    ['other', 'Other'],
+  ];
+
+  function bankSortMap() {
+    try {
+      const raw = JSON.parse(localStorage.getItem('spoop-bank-sort') || '{}');
+      return raw && typeof raw === 'object' ? raw : {};
+    } catch (err) {
+      return {};
     }
-    const quests = spoop.quests || { points: 0, done: 0, total: 0 };
-    const focus = (spoop.activity && spoop.activity.skills) || [spoop.activity.skill];
-    const skills = spoop.skills.map((s) => {
-      const training = focus.indexOf(s.id) >= 0;
-      const xp = Number(s.xp || 0).toLocaleString();
-      const left = Number(s.toNext || 0);
-      const tip = left
-        ? '<p class="skill-tip-xp">' + left.toLocaleString() + ' XP to ' + (s.level + 1) + '</p><p>' + xp + ' XP</p>'
-        : '<p class="skill-tip-xp">' + xp + ' XP</p><p>Level ' + s.level + '</p>';
-      return '<div class="skill-row flex items-center gap-2' + (training ? ' text-amber-200' : '') + '" tabindex="0" role="button" aria-label="' + escapeHtml(s.name) + ' experience">' +
-        '<img src="' + SKILL_ICON[s.id] + '" alt="" width="16" height="16" class="shrink-0">' +
-        '<span class="w-16 text-sm">' + escapeHtml(s.name) + '</span>' +
-        '<span class="w-8 text-right text-slate-100 tabular-nums">' + s.level + '</span>' +
-        bar(s.progress) +
-        '<div class="skill-tip" role="tooltip">' + tip + '</div>' +
-      '</div>';
-    }).join('');
-    const statsHtml = renderCombatStats(spoop.combatStats);
-    const gate = spoop.gearGate || { progress: 0, nextName: null, nextCombat: null };
-    const gateLabel = gate.idle
-      ? gate.place + ' · ' + gate.lootName + ' drops · ' + gate.hoursLeft + (gate.hoursLeft === 1 ? ' hour left' : ' hours left')
-      : gate.nextName
-        ? 'Next gear at ' + gate.nextCombat + ' (' + gate.nextName + ')'
-        : 'Top gear tier';
-    const goal = spoop.goldGoal || { progress: 0, name: 'Bronze crate', cost: 100 };
-    const grid = EQUIP_GRID.map((row) => row.map((slot) => gearCell(slot, slot ? spoop.equipped[slot] : null, spoop)).join('')).join('');
-    const bankSlots = state.bankSlots || 48;
-    const bankCells = [];
-    for (let i = 0; i < bankSlots; i++) {
-      const item = spoop.bank[i];
-      bankCells.push(item
-        ? slotFrame(item, itemIcon(item), spoop, { gear: 'bank' })
-        : '<div class="spoop-slot"></div>');
+  }
+
+  function bankSortFor(spoop) {
+    const id = bankSortMap()[spoopKey(spoop)];
+    return BANK_SORTS.some((row) => row[0] === id) ? id : 'power';
+  }
+
+  function saveBankSort(spoop, id) {
+    const all = bankSortMap();
+    all[spoopKey(spoop)] = id;
+    try { localStorage.setItem('spoop-bank-sort', JSON.stringify(all)); } catch (err) { /* ignore */ }
+  }
+
+  function compareName(a, b) {
+    return String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' });
+  }
+
+  function comparePower(a, b) {
+    const rating = (Number(b.rating) || 0) - (Number(a.rating) || 0);
+    if (rating) return rating;
+    const score = (Number(b.score) || 0) - (Number(a.score) || 0);
+    if (score) return score;
+    return compareName(a, b);
+  }
+
+  function typeRank(item) {
+    const slot = item.slot === 'ring2' ? 'ring' : (item.slot || '');
+    if (slot === 'weapon') {
+      const index = WEAPON_TYPE_ORDER.indexOf(item.baseId);
+      return { cat: 0, sub: index >= 0 ? index : WEAPON_TYPE_ORDER.length, id: item.baseId || '' };
     }
+    const index = ARMOR_TYPE_ORDER.indexOf(slot);
+    return { cat: 1, sub: index >= 0 ? index : ARMOR_TYPE_ORDER.length, id: item.baseId || '' };
+  }
+
+  function compareType(a, b) {
+    const left = typeRank(a);
+    const right = typeRank(b);
+    if (left.cat !== right.cat) return left.cat - right.cat;
+    if (left.sub !== right.sub) return left.sub - right.sub;
+    const id = left.id.localeCompare(right.id);
+    if (id) return id;
+    return comparePower(a, b);
+  }
+
+  function attackStyle(item) {
+    const build = item && item.build;
+    if (build === 'melee' || build === 'ranged' || build === 'magic') return build;
+    if (item && item.slot === 'weapon') {
+      if (item.style === 'ranged' || item.style === 'magic') return item.style;
+      return 'melee';
+    }
+    if (item && item.slot === 'ammo') return 'ranged';
+    return 'other';
+  }
+
+  function sortBankItems(items, mode) {
+    const rows = (items || []).slice();
+    if (mode === 'alpha') rows.sort(compareName);
+    else if (mode === 'type' || mode === 'style') rows.sort(compareType);
+    else rows.sort(comparePower);
+    return rows;
+  }
+
+  function bankLeadHtml(spoop, state) {
     const chests = Number(spoop.megaChests) || 0;
     const chestTable = state.megaTable || {};
     const chestCell = chests
@@ -2120,7 +2164,79 @@
         '</div></div>' +
       '</div>'
     ).join('');
-    const bank = '<div class="flex flex-wrap gap-1">' + chestCell + heldCells + jackpotCells + lampCells + bankCells.join('') + '</div>';
+    return chestCell + heldCells + jackpotCells + lampCells;
+  }
+
+  function bankItemCells(items, spoop) {
+    return items.map((item) => slotFrame(item, itemIcon(item), spoop, { gear: 'bank' })).join('');
+  }
+
+  function emptyBankCells(count) {
+    let html = '';
+    for (let i = 0; i < count; i++) html += '<div class="spoop-slot"></div>';
+    return html;
+  }
+
+  function bankBodyHtml(spoop, state, mode) {
+    const bankSlots = state.bankSlots || 48;
+    const shown = sortBankItems(spoop.bank || [], mode).slice(0, bankSlots);
+    const lead = bankLeadHtml(spoop, state);
+    if (mode === 'style') {
+      const groups = STYLE_GROUPS.map(([id, label]) => {
+        const rows = shown.filter((item) => attackStyle(item) === id);
+        if (!rows.length) return '';
+        return '<section class="spoop-bank-group is-' + id + '">' +
+          '<h4>' + label + '</h4>' +
+          '<div class="spoop-bank-grid flex flex-wrap gap-1">' + bankItemCells(rows, spoop) + '</div>' +
+        '</section>';
+      }).join('');
+      const leadRow = lead ? '<div class="spoop-bank-grid flex flex-wrap gap-1">' + lead + '</div>' : '';
+      return leadRow + '<div class="spoop-bank-groups">' + groups + '</div>';
+    }
+    const blanks = Math.max(0, bankSlots - shown.length);
+    return '<div class="spoop-bank-grid flex flex-wrap gap-1">' + lead + bankItemCells(shown, spoop) + emptyBankCells(blanks) + '</div>';
+  }
+
+  function renderDetail(state) {
+    const root = document.getElementById('spoop-root');
+    const params = new URLSearchParams(window.location.search);
+    const name = params.get('name') || 'SpoopSpooply';
+    const spoop = findSpoop(state.spoops, name);
+    if (!spoop) {
+      root.innerHTML = '<p class="text-slate-400">No spoop named ' + escapeHtml(name) + '.</p>';
+      return;
+    }
+    const quests = spoop.quests || { points: 0, done: 0, total: 0 };
+    const focus = (spoop.activity && spoop.activity.skills) || [spoop.activity.skill];
+    const skills = spoop.skills.map((s) => {
+      const training = focus.indexOf(s.id) >= 0;
+      const xp = Number(s.xp || 0).toLocaleString();
+      const left = Number(s.toNext || 0);
+      const tip = left
+        ? '<p class="skill-tip-xp">' + left.toLocaleString() + ' XP to ' + (s.level + 1) + '</p><p>' + xp + ' XP</p>'
+        : '<p class="skill-tip-xp">' + xp + ' XP</p><p>Level ' + s.level + '</p>';
+      return '<div class="skill-row flex items-center gap-2' + (training ? ' text-amber-200' : '') + '" tabindex="0" role="button" aria-label="' + escapeHtml(s.name) + ' experience">' +
+        '<img src="' + SKILL_ICON[s.id] + '" alt="" width="16" height="16" class="shrink-0">' +
+        '<span class="w-16 text-sm">' + escapeHtml(s.name) + '</span>' +
+        '<span class="w-8 text-right text-slate-100 tabular-nums">' + s.level + '</span>' +
+        bar(s.progress) +
+        '<div class="skill-tip" role="tooltip">' + tip + '</div>' +
+      '</div>';
+    }).join('');
+    const statsHtml = renderCombatStats(spoop.combatStats);
+    const gate = spoop.gearGate || { progress: 0, nextName: null, nextCombat: null };
+    const gateLabel = gate.idle
+      ? gate.place + ' · ' + gate.lootName + ' drops · ' + gate.hoursLeft + (gate.hoursLeft === 1 ? ' hour left' : ' hours left')
+      : gate.nextName
+        ? 'Next gear at ' + gate.nextCombat + ' (' + gate.nextName + ')'
+        : 'Top gear tier';
+    const goal = spoop.goldGoal || { progress: 0, name: 'Bronze crate', cost: 100 };
+    const grid = EQUIP_GRID.map((row) => row.map((slot) => gearCell(slot, slot ? spoop.equipped[slot] : null, spoop)).join('')).join('');
+    const bankSlots = state.bankSlots || 48;
+    const bankSort = bankSortFor(spoop);
+    const bankSortOptions = BANK_SORTS.map(([id, label]) =>
+      '<option value="' + id + '"' + (bankSort === id ? ' selected' : '') + '>' + label + '</option>'
+    ).join('');
     const log = activityLog(spoop);
     const fight = spoop.fights[0];
     const fightHtml = fight
@@ -2250,11 +2366,16 @@
         statsHtml +
       '</section>' +
       '<section class="mt-4 rounded-xl border border-slate-700 bg-slate-800/60 p-4">' +
-        '<div class="flex items-baseline justify-between gap-3 mb-2">' +
+        '<div class="flex flex-wrap items-baseline justify-between gap-3 mb-2">' +
           '<h3 class="text-sm text-slate-300">Bank</h3>' +
-          '<p class="text-xs text-slate-500 tabular-nums">' + Math.min(spoop.bank.length, bankSlots) + '/' + bankSlots + ' · click an item</p>' +
+          '<div class="flex flex-wrap items-center gap-3">' +
+            '<label class="spoop-bank-sort">Sort ' +
+              '<select aria-label="Sort bank">' + bankSortOptions + '</select>' +
+            '</label>' +
+            '<p class="text-xs text-slate-500 tabular-nums">' + Math.min(spoop.bank.length, bankSlots) + '/' + bankSlots + ' · click an item</p>' +
+          '</div>' +
         '</div>' +
-        bank +
+        '<div class="spoop-bank-body">' + bankBodyHtml(spoop, state, bankSort) + '</div>' +
       '</section>' +
       spoopControlsHtml(spoop, build, buildTabs, state) +
       '<div class="spoop-detail-tabs" data-detail-tabs>' +
@@ -2327,7 +2448,41 @@
         if (crate) openCrateMenu(ev, crate, build);
       });
     });
-    root.querySelectorAll('[data-held]').forEach((slot) => {
+    const bankSortSelect = root.querySelector('.spoop-bank-sort select');
+    if (bankSortSelect) {
+      bankSortSelect.addEventListener('change', () => {
+        const mode = BANK_SORTS.some((row) => row[0] === bankSortSelect.value) ? bankSortSelect.value : 'power';
+        saveBankSort(spoop, mode);
+        closeGearMenu();
+        const body = root.querySelector('.spoop-bank-body');
+        if (!body) return;
+        body.innerHTML = bankBodyHtml(spoop, state, mode);
+        bindBankBody(body, spoop, state);
+      });
+    }
+    bindBankBody(root.querySelector('.spoop-bank-body'), spoop, state);
+    root.querySelectorAll('[data-gear="worn"]').forEach((slot) => bindGearSlot(slot));
+    bindEquipTips(root);
+    bindDetailTabs(root);
+  }
+
+  function bindGearSlot(slot) {
+    slot.addEventListener('click', () => openGearMenu(slot));
+    slot.addEventListener('contextmenu', (ev) => {
+      ev.preventDefault();
+      openGearMenu(slot);
+    });
+    slot.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Enter' && ev.key !== ' ') return;
+      ev.preventDefault();
+      openGearMenu(slot);
+    });
+  }
+
+  function bindBankBody(body, spoop, state) {
+    if (!body) return;
+    const build = spoop.build === 'ranged' || spoop.build === 'magic' ? spoop.build : 'melee';
+    body.querySelectorAll('[data-held]').forEach((slot) => {
       const held = (spoop.heldCrates || []).find((row) => row.id === slot.getAttribute('data-held'));
       const open = (ev) => {
         ev.preventDefault();
@@ -2339,7 +2494,7 @@
         if (ev.key === 'Enter' || ev.key === ' ') open(ev);
       });
     });
-    root.querySelectorAll('[data-lamp]').forEach((slot) => {
+    body.querySelectorAll('[data-lamp]').forEach((slot) => {
       const lamp = (spoop.lamps || []).find((row) => row.id === slot.getAttribute('data-lamp'));
       const open = (ev) => {
         ev.preventDefault();
@@ -2351,7 +2506,7 @@
         if (ev.key === 'Enter' || ev.key === ' ') open(ev);
       });
     });
-    root.querySelectorAll('[data-jackpot]').forEach((slot) => {
+    body.querySelectorAll('[data-jackpot]').forEach((slot) => {
       const prize = (spoop.jackpots || []).find((row) => row.id === slot.getAttribute('data-jackpot'));
       const open = (ev) => {
         ev.preventDefault();
@@ -2363,7 +2518,7 @@
         if (ev.key === 'Enter' || ev.key === ' ') open(ev);
       });
     });
-    root.querySelectorAll('[data-mega-chest]').forEach((slot) => {
+    body.querySelectorAll('[data-mega-chest]').forEach((slot) => {
       const open = (ev) => {
         ev.preventDefault();
         openChestMenu(slot, spoopKey(spoop), state.megaTable);
@@ -2374,21 +2529,8 @@
         if (ev.key === 'Enter' || ev.key === ' ') open(ev);
       });
     });
-    root.querySelectorAll('[data-gear]').forEach((slot) => {
-      slot.addEventListener('click', () => openGearMenu(slot));
-      slot.addEventListener('contextmenu', (ev) => {
-        ev.preventDefault();
-        openGearMenu(slot);
-      });
-      slot.addEventListener('keydown', (ev) => {
-        if (ev.key !== 'Enter' && ev.key !== ' ') return;
-        ev.preventDefault();
-        openGearMenu(slot);
-      });
-    });
-    bindEquipTips(root);
-    bindBankTips(root);
-    bindDetailTabs(root);
+    body.querySelectorAll('[data-gear]').forEach((slot) => bindGearSlot(slot));
+    bindBankTips(body);
   }
 
   function placeBankTips(slot) {

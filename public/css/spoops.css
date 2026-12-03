@@ -2076,3 +2076,50 @@ body[data-page="detail"] .build-tab.is-on.is-magic:hover {
 .spoop-feuds .spoop-feud-vs { color: #b8a888; }
 .spoop-feuds .spoop-feud-tag { margin-left: 4px; color: #ff5a4a; font-size: 11px; text-transform: uppercase; }
 .spoop-feuds .spoop-feud-why { margin-top: 1px; font-size: 12px; color: #b8a888; }
+
+.spoop-bank-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.spoop-bank-sort select {
+  color: #e2e8f0;
+  background: #14100c;
+  border: 1px solid #5c4630;
+  border-radius: 4px;
+  padding: 2px 8px;
+  font-size: 12px;
+}
+
+.spoop-bank-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.spoop-bank-body > .spoop-bank-groups:first-child { margin-top: 0; }
+
+.spoop-bank-group {
+  padding: 8px;
+  border: 1px solid #3a2c1c;
+  border-radius: 6px;
+  background: rgba(12, 9, 6, 0.45);
+}
+
+.spoop-bank-group h4 {
+  margin: 0 0 6px;
+  font-family: "Segoe UI", "Helvetica Neue", ui-sans-serif, system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.spoop-bank-group.is-melee h4 { color: #f0d878; }
+.spoop-bank-group.is-ranged h4 { color: #7dffa0; }
+.spoop-bank-group.is-magic h4 { color: #8eb6ff; }
+.spoop-bank-group.is-other h4 { color: #cbd5e1; }
