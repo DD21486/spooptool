@@ -3800,7 +3800,9 @@
         waitEl.hidden = true;
         lastPk.bout.pkNote = lastPk.staked
           ? Number(lastPk.stake || 0).toLocaleString() + ' gold each'
-          : (lastPk.item ? 'Took ' + lastPk.item : '');
+          : (lastPk.gold > 0
+            ? 'Took ' + Number(lastPk.gold).toLocaleString() + ' gold'
+            : (lastPk.item ? 'Took ' + lastPk.item : ''));
         nightDone = function () {
           holdPk = lastPk.at;
           markPk(lastPk.at);
