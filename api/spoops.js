@@ -76,7 +76,8 @@ async function stampTick(state, upcoming) {
     console.error('arena card', err && err.message ? err.message : err);
     return;
   }
-  if (card && card.tickAt === want) return;
+  const next = arenaSnapshot(state);
+  if (card && card.tickAt === want && card.nextKind === next.nextKind && card.nextTitle === next.nextTitle) return;
   try {
     await saveArenaCard(state);
   } catch (err) {
