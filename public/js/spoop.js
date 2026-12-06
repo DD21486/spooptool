@@ -1792,8 +1792,9 @@
   function gearCell(slot, item, spoop) {
     if (!slot) return '<div></div>';
     const label = SLOT_LABEL[slot] || slot;
-    const inner = item && item.osrsId
-      ? itemIcon(item)
+    const icon = item ? itemIcon(item) : '';
+    const inner = icon
+      ? icon
       : '<span class="text-[9px] uppercase tracking-wide text-slate-600 text-center leading-tight px-1">' + escapeHtml(label) + '</span>';
     return slotFrame(item, inner, spoop, { gear: item ? 'worn' : '' });
   }
