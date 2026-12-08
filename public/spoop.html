@@ -520,6 +520,84 @@
       box-shadow: inset 0 0 0 1px #c9a24a;
     }
     .roll-card.is-lamp span { color: #fcd34d; }
+    /* Lamp chest reel: dull at the bottom of the table, loud at the top. */
+    .roll-card.is-lamp-tiny {
+      opacity: 0.5;
+      filter: grayscale(0.9);
+      background: linear-gradient(180deg, #2a2a2a, #141414);
+      box-shadow: inset 0 0 0 1px #5a5a5a;
+    }
+    .roll-card.is-lamp-tiny span { color: #8d8d8d; }
+    .roll-card.is-lamp-small {
+      opacity: 0.72;
+      filter: grayscale(0.55);
+      background: linear-gradient(180deg, #2c2a26, #161412);
+      box-shadow: inset 0 0 0 1px #746e64;
+    }
+    .roll-card.is-lamp-small span { color: #bdb6aa; }
+    .roll-card.is-lamp-modest {
+      background: linear-gradient(180deg, #2a2218, #18140e);
+      box-shadow: inset 0 0 0 1px #8a6e48;
+    }
+    .roll-card.is-lamp-modest span { color: #d2be9c; }
+    .roll-card.is-lamp-medium {
+      background: linear-gradient(180deg, #32280e, #1c1408);
+      box-shadow: inset 0 0 0 1px #d4a84a, 0 0 8px rgba(212, 168, 74, 0.28);
+    }
+    .roll-card.is-lamp-medium span { color: #fcd34d; }
+    .roll-card.is-lamp-large {
+      background: linear-gradient(180deg, #3c2c0c, #1a1206);
+      box-shadow: inset 0 0 0 1px #f0c14a, 0 0 12px rgba(255, 186, 40, 0.45);
+    }
+    .roll-card.is-lamp-large span { color: #ffe08a; }
+    .roll-card.is-lamp-huge {
+      background: linear-gradient(180deg, #4a2208, #1a0e06);
+      box-shadow: inset 0 0 0 1px #ff7a1a, 0 0 16px rgba(255, 110, 20, 0.55);
+    }
+    .roll-card.is-lamp-huge span { color: #ffb070; text-shadow: 0 0 6px rgba(255, 120, 30, 0.7); }
+    .roll-card.is-lamp-massive {
+      background: linear-gradient(180deg, #3c1048, #140816);
+      box-shadow: inset 0 0 0 1px #e060ff, 0 0 18px rgba(210, 70, 255, 0.6);
+    }
+    .roll-card.is-lamp-massive span { color: #f3b8ff; text-shadow: 0 0 8px rgba(220, 90, 255, 0.8); }
+    .roll-card.is-lamp-gigantic {
+      background: linear-gradient(120deg, #3a1808, #102040 48%, #083028);
+      box-shadow: inset 0 0 0 1px #ffe38a, 0 0 18px rgba(255, 220, 120, 0.75), 0 0 10px rgba(80, 220, 255, 0.5);
+      animation: lamp-crazy 1.1s linear infinite;
+    }
+    .roll-card.is-lamp-gigantic span { color: #fff6c8; text-shadow: 0 0 8px #ffe38a; }
+    @keyframes lamp-crazy {
+      from { filter: hue-rotate(0deg); }
+      to { filter: hue-rotate(360deg); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .roll-card.is-lamp-gigantic { animation: none; }
+    }
+    /* Gear under the crate's tier fades. Gear above it gets a frame and a glow. */
+    .roll-card.is-tier-down {
+      opacity: 0.62;
+      filter: grayscale(0.55);
+    }
+    .roll-card.is-tier-low {
+      opacity: 0.4;
+      filter: grayscale(0.85);
+    }
+    .roll-card.is-tier-up {
+      background: linear-gradient(180deg, rgba(90, 64, 12, 0.72), rgba(20, 14, 6, 0.2));
+      box-shadow: inset 0 0 0 1px #f0d878, 0 0 12px rgba(240, 200, 80, 0.5);
+    }
+    .roll-card.is-tier-high {
+      background: linear-gradient(180deg, rgba(130, 72, 8, 0.8), rgba(28, 12, 4, 0.25));
+      box-shadow: inset 0 0 0 1px #ffe38a, 0 0 16px rgba(255, 190, 60, 0.7);
+      animation: tier-high 0.9s ease-in-out infinite;
+    }
+    @keyframes tier-high {
+      0%, 100% { box-shadow: inset 0 0 0 1px #ffe38a, 0 0 10px rgba(255, 190, 60, 0.45); }
+      50% { box-shadow: inset 0 0 0 1px #fff6c8, 0 0 22px rgba(255, 210, 90, 0.95); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .roll-card.is-tier-high { animation: none; }
+    }
     body[data-page="detail"] .spoop-slot.is-lamp {
       border-color: #c9a24a;
       box-shadow: 0 0 6px rgba(240, 200, 90, 0.3);

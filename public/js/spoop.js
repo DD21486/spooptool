@@ -3808,11 +3808,40 @@
     return v.toLocaleString();
   }
 
+  // Gear ladder, same order as the crate tables. A card below the crate's tier goes dull,
+  // and one above it lights up. Style and companion crates have no ladder tier, so the
+  // middle of that reel is the line.
+  const GEAR_TIERS = ['bronze', 'iron', 'steel', 'black', 'mithril', 'adamant', 'rune', 'dragon', 'barrows', 'raid'];
+
+  function rollBaseline(roll) {
+    const crate = ((lastState && lastState.crates) || []).find((row) => row.id === roll.crateId);
+    const crateRank = crate ? GEAR_TIERS.indexOf(crate.tier) : -1;
+    if (crateRank >= 0) return crateRank;
+    const ranks = (roll.reel || [])
+      .map((item) => item && GEAR_TIERS.indexOf(item.tier))
+      .filter((rank) => rank >= 0)
+      .sort((a, b) => a - b);
+    return ranks.length ? ranks[Math.floor(ranks.length / 2)] : -1;
+  }
+
+  function gearTierClass(item, baseline) {
+    if (!item || item.lamp || item.mega || item.chest || baseline < 0) return '';
+    const rank = GEAR_TIERS.indexOf(item.tier);
+    if (rank < 0) return '';
+    const delta = rank - baseline;
+    if (delta <= -2) return ' is-tier-low';
+    if (delta === -1) return ' is-tier-down';
+    if (delta === 1) return ' is-tier-up';
+    if (delta >= 2) return ' is-tier-high';
+    return '';
+  }
+
   function playRoll(roll) {
     return new Promise((resolve) => {
       const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const overlay = document.createElement('div');
       overlay.className = 'roll-overlay';
+      const baseline = rollBaseline(roll);
       const cards = (roll.reel || []).map((item, i) => {
         const icon = item && item.slot === 'belt'
           ? beltIcon(item)
@@ -3821,8 +3850,9 @@
             : '';
         const quality = item && QUALITY_COLOR[item.quality] ? ' q-' + item.quality : '';
         const mega = item && item.mega ? ' is-mega' : '';
-        const lamp = item && item.lamp ? ' is-lamp' : '';
-        return '<div class="roll-card' + quality + mega + lamp + '" data-i="' + i + '">' + icon + '<span>' + escapeHtml(item ? item.name : '') + '</span></div>';
+        const lampId = item && typeof item.lamp === 'string' ? item.lamp : '';
+        const lamp = lampId ? ' is-lamp is-lamp-' + lampId : '';
+        return '<div class="roll-card' + quality + mega + lamp + gearTierClass(item, baseline) + '" data-i="' + i + '">' + icon + '<span>' + escapeHtml(item ? item.name : '') + '</span></div>';
       }).join('');
       overlay.innerHTML =
         '<div class="roll-modal" role="dialog" aria-modal="true" aria-label="' + escapeHtml(roll.crateName) + '">' +
