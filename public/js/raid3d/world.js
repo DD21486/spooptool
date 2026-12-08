@@ -147,6 +147,50 @@ const THEMES = {
     sky: '#06080c', fog: ['#0c1218', 16, 44], hemi: ['#b7d4ea', '#0c1218', 0.55], sun: ['#d5e8f6', 0.7],
     props: ['graves', 'bones', 'pillars', 'torches'], particles: 'wisps',
   },
+  coop: {
+    shape: 'hills', floor: ['#6a8a3a', '#708e3c', '#648636', '#769440'], worn: '#8a7844', wall: ['#648636'],
+    sky: '#9ec8ea', fog: ['#b6d4ec', 36, 82], hemi: ['#fff6e4', '#5a7a32', 1.3], sun: ['#fff4dc', 2.0],
+    props: ['fence', 'hay', 'tufts'],
+  },
+  garden: {
+    shape: 'hills', floor: ['#4a6a32', '#527438', '#44622e', '#5a7c3c'], worn: '#6a8450', wall: ['#3e5a2c'],
+    sky: '#8fb8d8', fog: ['#a8c8dc', 32, 76], hemi: ['#e8f8d8', '#3a5a28', 1.15], sun: ['#fff2d0', 1.7],
+    props: ['trees', 'moss', 'mushrooms', 'tufts'],
+  },
+  cove: {
+    shape: 'island', floor: ['#2a3a44', '#24343e', '#304450', '#1e2e38'], worn: '#3a4e58', wall: ['#1a2830'],
+    liquid: { color: '#063848', emissive: '#021820', y: -0.5, opacity: 0.92, water: true },
+    sky: '#021018', fog: ['#042430', 18, 52], hemi: ['#7ec8dc', '#021018', 0.65], sun: ['#b0e4f4', 0.9],
+    props: ['coral', 'pillars'], particles: 'bubbles',
+  },
+  karuulm: {
+    shape: 'bowl', floor: ['#3a2420', '#422a24', '#32201c', '#4a3028'], worn: '#5a3830', wall: ['#241614', '#2e1c18', '#1c100e'],
+    liquid: { color: '#c45a10', emissive: '#ff4a00', y: -0.55, lava: true, pools: true },
+    sky: '#140806', fog: ['#2a1008', 16, 46], hemi: ['#ffb090', '#200806', 0.7], sun: ['#ffc0a0', 1.0],
+    props: ['stalagmites', 'lava-cracks', 'bones'], particles: 'embers',
+  },
+  eyrie: {
+    shape: 'bowl', floor: ['#c8d0d4', '#d4dce0', '#bcc6cc', '#e0e6ea'], worn: '#aeb8be', wall: ['#8a949c', '#7e8890', '#98a2aa'],
+    sky: '#d6e6f4', fog: ['#e4eef6', 28, 72], hemi: ['#ffffff', '#7a8a98', 1.25], sun: ['#f8fbff', 1.8],
+    props: ['pillars', 'ruins'], particles: 'snow',
+  },
+  ancient: {
+    shape: 'bowl', floor: ['#2a2438', '#322c42', '#241e32', '#3a344c'], worn: '#4a4460', wall: ['#161222', '#1e1830', '#100e1c'],
+    sky: '#0c0a14', fog: ['#161222', 16, 46], hemi: ['#d0c4f0', '#100e18', 0.7], sun: ['#e4d8ff', 0.9],
+    props: ['pillars', 'bones', 'torches'], particles: 'wisps',
+  },
+  shadow: {
+    shape: 'island', floor: ['#1a1830', '#141228', '#201e38', '#100e20'], worn: '#2a2844', wall: ['#0c0a18'],
+    liquid: { color: '#12082a', emissive: '#1a0840', y: -0.55, opacity: 0.9 },
+    sky: '#080614', fog: ['#100c20', 16, 48], hemi: ['#b8a8e8', '#080614', 0.6], sun: ['#d8ccff', 0.75],
+    props: ['pillars', 'ruins'], particles: 'wisps',
+  },
+  inferno: {
+    shape: 'bowl', floor: ['#3a1c12', '#441e14', '#30140e', '#4e2618'], worn: '#5a2e1c', wall: ['#1a0c08', '#281410', '#120806'],
+    liquid: { color: '#ff4a08', emissive: '#ff3a00', y: -0.5, lava: true, pools: true },
+    sky: '#1a0804', fog: ['#2a0c06', 16, 46], hemi: ['#ffb080', '#200604', 0.75], sun: ['#ffc090', 1.05],
+    props: ['stalagmites', 'lava-cracks', 'bones'], particles: 'embers',
+  },
   // The spoop-vs-spoop pit: packed sand, a wooden lip, corner posts, and stands around it.
   pit: {
     shape: 'pit', floor: ['#e4c98a', '#d7b56e', '#c9a45a', '#edd6a0'], worn: '#b48a42', wall: ['#3a322c', '#2e2824', '#463c34'],
@@ -162,6 +206,8 @@ export const BOSS_SCENE = {
   vorkath: 'ungael', kq: 'kqlair', sarachnis: 'mossy', dusk: 'hillcave', dawn: 'hillcave', skotizo: 'wild', crazy: 'wild',
   zulrah: 'shrine', sire: 'abyss', muspah: 'ghorrock', bloodmoon: 'ney',
   dharok: 'crypt', guthan: 'crypt', torag: 'crypt', verac: 'crypt', ahrim: 'crypt', karil: 'crypt',
+  chicken: 'coop', hespori: 'garden', kraken: 'cove', hydra: 'karuulm', kree: 'eyrie',
+  nex: 'ancient', whisperer: 'shadow', zuk: 'inferno',
 };
 
 function heightFor(theme, x, z) {

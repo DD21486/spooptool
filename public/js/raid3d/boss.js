@@ -30,9 +30,17 @@ const BOSS = {
   verac: { h: 2.8, mouth: [-0.2, 0.7] },
   ahrim: { h: 2.8, mouth: [-0.16, 0.74] },
   karil: { h: 2.7, mouth: [-0.18, 0.7] },
+  chicken: { h: 1.7, mouth: [-0.35, 0.55] },
+  hespori: { h: 4.4, mouth: [-0.05, 0.82] },
+  kraken: { h: 3.2, mouth: [0, 0.55] },
+  hydra: { h: 3.4, mouth: [-0.28, 0.5] },
+  kree: { h: 4.2, mouth: [-0.22, 0.62] },
+  nex: { h: 3.8, mouth: [-0.12, 0.7] },
+  whisperer: { h: 4.6, mouth: [-0.08, 0.78] },
+  zuk: { h: 4.4, mouth: [-0.15, 0.62] },
 };
 // Minions are sized by their art, since a growthling fights under the rat's name.
-const MINION = { 'Giant_rat.png': 0.9, 'Growthling.png': 1.15, 'Cow.png': 1.4, 'Venenatis_spiderling.png': 0.8, 'Greater_demon.png': 1.7, 'Abyssal_orphan.png': 1.2 };
+const MINION = { 'Giant_rat.png': 0.9, 'Growthling.png': 1.15, 'Cow.png': 1.4, 'Venenatis_spiderling.png': 0.8, 'Greater_demon.png': 1.7, 'Abyssal_orphan.png': 1.2, 'Tangleroot.png': 1.2, 'Pet_kraken.png': 1.3, "Pet_kree'arra.png": 1.5, 'Nexling.png': 1.2, 'Wisp.png': 1.1, 'Jal-nib-rek.png': 0.85 };
 const loader = new THREE.TextureLoader();
 
 export function buildBoss(fighter) {

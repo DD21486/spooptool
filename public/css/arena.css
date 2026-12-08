@@ -3167,6 +3167,98 @@
   background-size: 100% 100%;
 }
 
+.pit.is-coop,
+.pit.is-garden,
+.pit.is-cove,
+.pit.is-karuulm,
+.pit.is-eyrie,
+.pit.is-ancient,
+.pit.is-shadow,
+.pit.is-inferno { box-shadow: inset 0 0 0 6px #2a241c; }
+.pit.is-coop .colosseum, .pit.is-coop .pit-post,
+.pit.is-garden .colosseum, .pit.is-garden .pit-post,
+.pit.is-cove .colosseum, .pit.is-cove .pit-post,
+.pit.is-karuulm .colosseum, .pit.is-karuulm .pit-post,
+.pit.is-eyrie .colosseum, .pit.is-eyrie .pit-post,
+.pit.is-ancient .colosseum, .pit.is-ancient .pit-post,
+.pit.is-shadow .colosseum, .pit.is-shadow .pit-post,
+.pit.is-inferno .colosseum, .pit.is-inferno .pit-post { display: none; }
+.pit.is-coop .pit-stage,
+.pit.is-garden .pit-stage,
+.pit.is-cove .pit-stage,
+.pit.is-karuulm .pit-stage,
+.pit.is-eyrie .pit-stage,
+.pit.is-ancient .pit-stage,
+.pit.is-shadow .pit-stage,
+.pit.is-inferno .pit-stage { background-size: 100% 100%; }
+.pit.is-coop { box-shadow: inset 0 0 0 6px #6a8a3a; }
+.pit.is-coop .pit-stage {
+  background-color: #243018;
+  background-image: radial-gradient(ellipse 70% 62% at 50% 52%, #7aa048 0%, #4e6a2c 48%, #1c2814 84%);
+}
+.pit.is-garden { box-shadow: inset 0 0 0 6px #3e6a28; }
+.pit.is-garden .pit-stage {
+  background-color: #142010;
+  background-image:
+    radial-gradient(ellipse 14% 10% at 22% 32%, rgba(132, 204, 22, 0.35), transparent 70%),
+    radial-gradient(ellipse 12% 8% at 76% 64%, rgba(74, 222, 128, 0.28), transparent 70%),
+    radial-gradient(ellipse 70% 62% at 50% 50%, #3e5a2c 0%, #24381c 48%, #10180c 84%);
+}
+.pit.is-cove { box-shadow: inset 0 0 0 6px #0c3344; }
+.pit.is-cove .pit-stage {
+  background-color: #06141c;
+  background-image: radial-gradient(ellipse 68% 58% at 50% 54%, #14586c 0%, #0c3040 42%, #061018 78%);
+}
+.pit.is-karuulm { box-shadow: inset 0 0 0 6px #5a2414; }
+.pit.is-karuulm .pit-stage {
+  background-color: #140a08;
+  background-image:
+    radial-gradient(ellipse 18% 12% at 30% 70%, rgba(234, 88, 12, 0.35), transparent 70%),
+    radial-gradient(ellipse 16% 10% at 72% 34%, rgba(249, 115, 22, 0.28), transparent 70%),
+    radial-gradient(ellipse 70% 62% at 50% 50%, #4a2820 0%, #2a1612 48%, #120806 84%);
+}
+.pit.is-eyrie { box-shadow: inset 0 0 0 6px #8aa0b0; }
+.pit.is-eyrie .pit-stage {
+  background-color: #d6e2ea;
+  background-image: radial-gradient(ellipse 70% 62% at 50% 46%, #e8f0f6 0%, #b7c8d4 46%, #7e94a4 84%);
+}
+.pit.is-ancient { box-shadow: inset 0 0 0 6px #2a2440; }
+.pit.is-ancient .pit-stage {
+  background-color: #0c0a14;
+  background-image: radial-gradient(ellipse 70% 62% at 50% 50%, #3a3458 0%, #221c38 48%, #0c0a14 84%);
+}
+.pit.is-shadow { box-shadow: inset 0 0 0 6px #1a1430; }
+.pit.is-shadow .pit-stage {
+  background-color: #080614;
+  background-image: radial-gradient(ellipse 70% 62% at 50% 48%, #2a1848 0%, #140c28 46%, #080614 82%);
+}
+.pit.is-inferno { box-shadow: inset 0 0 0 6px #6a1c0c; }
+.pit.is-inferno .pit-stage {
+  background-color: #140604;
+  background-image:
+    radial-gradient(ellipse 22% 14% at 50% 78%, rgba(255, 80, 16, 0.4), transparent 70%),
+    radial-gradient(ellipse 70% 62% at 50% 48%, #5a2414 0%, #2a100c 46%, #120604 84%);
+}
+
+.actor.is-chicken .sprite-wrap { width: 92px; height: 86px; }
+.actor.is-chicken .boss-sprite { image-rendering: auto; }
+.actor.is-hespori .sprite-wrap { width: 110px; height: 200px; }
+.actor.is-hespori .boss-sprite { image-rendering: auto; }
+.actor.is-kraken .sprite-wrap { width: 200px; height: 140px; }
+.actor.is-kraken .boss-sprite { image-rendering: auto; }
+.actor.is-hydra .sprite-wrap { width: 180px; height: 150px; }
+.actor.is-hydra .boss-sprite,
+.actor.is-kree .boss-sprite,
+.actor.is-nex .boss-sprite,
+.actor.is-whisperer .boss-sprite,
+.actor.is-zuk .boss-sprite { image-rendering: auto; }
+.actor.is-kree .sprite-wrap { width: 170px; height: 170px; }
+.actor.is-nex .sprite-wrap { width: 130px; height: 160px; }
+.actor.is-whisperer .sprite-wrap { width: 90px; height: 210px; }
+.actor.is-zuk .sprite-wrap { width: 180px; height: 170px; }
+.actor.is-hydra.is-burrowed .boss-sprite,
+.actor.is-whisperer.is-burrowed .boss-sprite { opacity: 0; animation: none; }
+
 @keyframes kq-hover {
   0%, 100% { transform: translateX(-50%) translateY(-10px); }
   50% { transform: translateX(-50%) translateY(-18px) rotate(-2deg); }

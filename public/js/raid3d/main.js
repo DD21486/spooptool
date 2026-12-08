@@ -2,10 +2,10 @@
 // back the same timeline (tracks, hits, deaths, hazards). This file only draws it, so any frame
 // is a function of fight time: pause, scrub, and orbit the camera to look at a pose.
 import * as THREE from 'three';
-import { createWorld, toWorld, K, BOSS_SCENE } from './world.js?v=barrows1';
+import { createWorld, toWorld, K, BOSS_SCENE } from './world.js?v=bosses2';
 import { buildSpoop, attackKind, attackDuration, projectileKind, ATTACK_IMPACT } from './character.js';
-import { buildBoss } from './boss.js?v=barrows1';
-import { createFx } from './fx.js?v=bosses4';
+import { buildBoss } from './boss.js?v=bosses2';
+import { createFx } from './fx.js?v=bosses7';
 import { createDirector } from './camera.js';
 import { createSound } from './sound.js';
 import { planTournament, planField, planPk } from './show.js';

@@ -1657,7 +1657,7 @@
 
   function paintRaidScene(fight) {
     if (!pit) return;
-    pit.classList.remove('is-lair', 'is-pasture', 'is-sewer', 'is-crandor', 'is-wild', 'is-pool', 'is-hillcave', 'is-ungael', 'is-kennel', 'is-mossy', 'is-kbdlair', 'is-kqlair', 'is-shrine', 'is-abyss', 'is-ghorrock', 'is-ney', 'is-crypt', 'is-raid-wait');
+    pit.classList.remove('is-lair', 'is-pasture', 'is-sewer', 'is-crandor', 'is-wild', 'is-pool', 'is-hillcave', 'is-ungael', 'is-kennel', 'is-mossy', 'is-kbdlair', 'is-kqlair', 'is-shrine', 'is-abyss', 'is-ghorrock', 'is-ney', 'is-crypt', 'is-raid-wait', 'is-coop', 'is-garden', 'is-cove', 'is-karuulm', 'is-eyrie', 'is-ancient', 'is-shadow', 'is-inferno');
     if (!fight || fight.formation !== 'raid') return;
     const boss = (fight.fighters || []).find((f) => f.monster && !f.minion && f.monster !== 'rat');
     const scene = fight.scene || {
