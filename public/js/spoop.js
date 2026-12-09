@@ -1697,8 +1697,8 @@
     const req = item.requirement;
     let reqHtml = '';
     if (req) {
-      const skill = (spoop.skills || []).find((s) => s.id === req.skill);
-      const met = skill && skill.level >= req.level;
+      const skill = spoop && (spoop.skills || []).find((s) => s.id === req.skill);
+      const met = !spoop || (skill && skill.level >= req.level);
       reqHtml = '<p class="mt-1.5 ' + (met ? 'text-slate-400' : 'text-rose-300') + '">Requires ' + req.level + ' ' + escapeHtml(req.skillName) + '</p>';
     }
     const rating = item.rating != null
@@ -4158,7 +4158,7 @@
         const color = QUALITY_COLOR[item.quality];
         const border = color ? ' style="border-color:' + color + '"' : '';
         return '<article class="spoop-on-block-row">' +
-          '<div class="auction-icon"' + border + '>' + itemIcon(item) + '</div>' +
+          '<div class="auction-icon"' + border + '>' + itemIcon(item) + auctionTipHtml(item) + '</div>' +
           '<div class="min-w-0">' +
             '<p class="auction-lot">' + escapeHtml(auctionSlotName(auctionSlotKey(item))) + '</p>' +
             '<p class="spoop-on-block-name">' + escapeHtml(item.name || 'Item') + '</p>' +
@@ -4185,6 +4185,7 @@
         if (row) takeAuctionBack(row);
       });
     });
+    bindAuctionTips(root);
   }
 
   function auctionSlotHtml(view) {
@@ -4208,7 +4209,7 @@
         '<p class="auction-markup ' + auctionMarkupClass(pct) + '" title="Over its ' + goldText(item.value) + ' value">' + auctionMarkupLabel(pct) + '</p>' +
       '</div>' +
       '<div class="auction-card-item">' +
-        '<div class="auction-icon"' + border + '>' + itemIcon(item) + '</div>' +
+        '<div class="auction-icon"' + border + '>' + itemIcon(item) + auctionTipHtml(item) + '</div>' +
         '<div class="min-w-0">' +
           '<p class="auction-name">' + escapeHtml(item.name || 'Item') + '</p>' +
           '<p class="auction-seller"><a href="' + sellerHref + '">' + escapeHtml(row.seller || 'Unknown') + '</a> is selling</p>' +
@@ -4257,6 +4258,88 @@
     bindAuctionRows(list);
   }
 
+  function auctionTipHtml(item) {
+    return item && item.name ? slotTips(item) : '';
+  }
+
+  function placeAuctionTip(card) {
+    const anchor = card.querySelector('.auction-icon') || card;
+    const tips = card.querySelector('.spoop-tips');
+    const tip = card.querySelector('.spoop-tip');
+    if (!anchor || !tips || !tip) return;
+    tips.style.display = 'block';
+    tips.style.position = 'fixed';
+    tips.style.left = '0';
+    tips.style.top = '0';
+    tips.style.width = '0';
+    tips.style.height = '0';
+    tips.style.overflow = 'visible';
+    tips.style.margin = '0';
+    tips.style.zIndex = '81';
+    tips.style.pointerEvents = 'none';
+    card.style.zIndex = '80';
+    const margin = 8;
+    const width = Math.min(tip.classList.contains('has-set') ? 240 : 176, window.innerWidth - margin * 2);
+    pinEquipTip(anchor, tip, width);
+    const box = tip.getBoundingClientRect();
+    const slot = card.getBoundingClientRect();
+    const spaceRight = window.innerWidth - margin - slot.right - 10;
+    const spaceLeft = slot.left - margin - 10;
+    const preferLeft = slot.left + slot.width / 2 < window.innerWidth / 2;
+    let left;
+    let top = Math.max(margin, Math.min(slot.top, window.innerHeight - box.height - margin));
+    const placeLeft = spaceLeft >= box.width;
+    const placeRight = spaceRight >= box.width;
+    if (preferLeft && placeLeft) left = slot.left - 10 - box.width;
+    else if (!preferLeft && placeRight) left = slot.right + 10;
+    else if (placeRight) left = slot.right + 10;
+    else if (placeLeft) left = slot.left - 10 - box.width;
+    else {
+      left = Math.max(margin, Math.min(anchor.getBoundingClientRect().left, window.innerWidth - box.width - margin));
+      top = slot.bottom + 8;
+      if (top + box.height > window.innerHeight - margin) top = Math.max(margin, slot.top - 8 - box.height);
+    }
+    tip.style.left = Math.round(left) + 'px';
+    tip.style.top = Math.round(top) + 'px';
+  }
+
+  function releaseAuctionTip(card) {
+    const anchor = card.querySelector('.auction-icon') || card;
+    const tips = card.querySelector('.spoop-tips');
+    if (anchor) releaseEquipTip(anchor);
+    card.style.zIndex = '';
+    if (!tips) return;
+    tips.style.display = '';
+    tips.style.position = '';
+    tips.style.left = '';
+    tips.style.top = '';
+    tips.style.width = '';
+    tips.style.height = '';
+    tips.style.overflow = '';
+    tips.style.margin = '';
+    tips.style.zIndex = '';
+    tips.style.pointerEvents = '';
+  }
+
+  function bindAuctionTips(root) {
+    root.querySelectorAll('.auction-card, .spoop-on-block-row').forEach((card) => {
+      if (!card.querySelector('.spoop-tip')) return;
+      card.addEventListener('pointerover', (ev) => {
+        if (ev.relatedTarget && card.contains(ev.relatedTarget)) return;
+        placeAuctionTip(card);
+      });
+      card.addEventListener('pointerout', (ev) => {
+        if (ev.relatedTarget && card.contains(ev.relatedTarget)) return;
+        releaseAuctionTip(card);
+      });
+      card.addEventListener('focusin', () => placeAuctionTip(card));
+      card.addEventListener('focusout', (ev) => {
+        if (ev.relatedTarget && card.contains(ev.relatedTarget)) return;
+        releaseAuctionTip(card);
+      });
+    });
+  }
+
   function bindAuctionRows(list) {
     list.querySelectorAll('[data-buy]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -4264,6 +4347,7 @@
         if (row) openAuctionBuy(row);
       });
     });
+    bindAuctionTips(list);
   }
 
   function buyerChoices(listing) {

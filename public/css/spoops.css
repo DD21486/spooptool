@@ -2458,7 +2458,96 @@ body[data-page="auction"] .spoop-page {
   text-shadow: 1px 1px 0 #000;
 }
 
+.auction-card,
+.spoop-on-block-row { position: relative; }
+
+.auction-card .spoop-tips,
+.spoop-on-block-row .spoop-tips { display: none; }
+
+body[data-page="auction"] .spoop-tip {
+  display: block;
+  width: 176px;
+  padding: 8px 10px;
+  background: #0c1118;
+  border: 1px solid #3f4d63;
+  border-radius: 6px;
+  text-align: left;
+  font-size: 11px;
+  line-height: 1.35;
+  color: #e2e8f0;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+}
+
+body[data-page="auction"] .spoop-tip.has-set {
+  width: 240px;
+  max-height: min(72vh, 560px);
+  overflow: auto;
+  pointer-events: auto;
+  background:
+    radial-gradient(120% 80% at 50% 0%, rgba(40, 70, 48, 0.45), transparent 55%),
+    #0c1118;
+  border-color: #245c38;
+}
+
+body[data-page="auction"] .spoop-tip-mega {
+  color: #fde047;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+body[data-page="auction"] .spoop-set {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(61, 180, 110, 0.35);
+}
+
+body[data-page="auction"] .spoop-set-name {
+  margin: 0;
+  color: #3ddc84;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+body[data-page="auction"] .spoop-set-count {
+  color: #86efac;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+body[data-page="auction"] .spoop-set-pieces {
+  list-style: none;
+  margin: 4px 0 2px;
+  padding: 0;
+}
+
+body[data-page="auction"] .spoop-set-pieces li {
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+body[data-page="auction"] .spoop-set-pieces li span { opacity: 0.75; }
+body[data-page="auction"] .spoop-set-pieces .is-on { color: #ecfdf5; }
+body[data-page="auction"] .spoop-set-pieces .is-off { color: #64748b; }
+body[data-page="auction"] .spoop-set-step { margin-top: 5px; }
+body[data-page="auction"] .spoop-set-step p { margin: 0; }
+body[data-page="auction"] .spoop-set-step p:first-child {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+body[data-page="auction"] .spoop-set-step p + p::before {
+  content: "◆ ";
+  font-size: 8px;
+}
+body[data-page="auction"] .spoop-set-step.is-on { color: #86efac; }
+body[data-page="auction"] .spoop-set-step.is-off { color: #64748b; }
+
 .auction-icon {
+  position: relative;
   width: 64px;
   height: 64px;
   display: flex;
