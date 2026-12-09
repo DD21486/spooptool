@@ -2406,6 +2406,7 @@
         '</div>' +
         '<div class="spoop-bank-body">' + bankBodyHtml(spoop, state, bankSort) + '</div>' +
       '</section>' +
+      spoopOnBlockHtml(spoop, state) +
       spoopControlsHtml(spoop, build, buildTabs, state) +
       '<div class="spoop-detail-tabs" data-detail-tabs>' +
         '<div class="spoop-tablist" role="tablist" aria-label="Spoop records">' +
@@ -2490,6 +2491,7 @@
       });
     }
     bindBankBody(root.querySelector('.spoop-bank-body'), spoop, state);
+    bindOnBlock(root);
     root.querySelectorAll('[data-gear="worn"]').forEach((slot) => bindGearSlot(slot));
     bindEquipTips(root);
     bindDetailTabs(root);
@@ -4122,6 +4124,69 @@
     return { rows, total, matched, counts };
   }
 
+  function auctionMarkup(price, value) {
+    const base = Number(value) || 0;
+    const ask = Number(price) || 0;
+    if (base <= 0) return 0;
+    return ((ask - base) / base) * 100;
+  }
+
+  function auctionMarkupLabel(pct) {
+    const n = Number(pct) || 0;
+    const rounded = Math.abs(n) >= 100 ? Math.round(n) : Math.round(n * 10) / 10;
+    const shown = (rounded > 0 ? '+' : '') + rounded + '%';
+    return shown;
+  }
+
+  function auctionMarkupClass(pct) {
+    if (pct >= 200) return 'is-hot';
+    if (pct >= 50) return 'is-warm';
+    return 'is-fair';
+  }
+
+  function spoopListings(state, spoop) {
+    const key = spoopKey(spoop);
+    return ((state && state.auction) || []).filter((row) => row.sellerKey === key || row.seller === spoop.name);
+  }
+
+  function spoopOnBlockHtml(spoop, state) {
+    const rows = spoopListings(state, spoop);
+    const body = rows.length
+      ? rows.map((row) => {
+        const item = row.item || {};
+        const pct = auctionMarkup(row.price, item.value);
+        const color = QUALITY_COLOR[item.quality];
+        const border = color ? ' style="border-color:' + color + '"' : '';
+        return '<article class="spoop-on-block-row">' +
+          '<div class="auction-icon"' + border + '>' + itemIcon(item) + '</div>' +
+          '<div class="min-w-0">' +
+            '<p class="auction-lot">' + escapeHtml(auctionSlotName(auctionSlotKey(item))) + '</p>' +
+            '<p class="spoop-on-block-name">' + escapeHtml(item.name || 'Item') + '</p>' +
+            '<p class="spoop-on-block-meta">Value ' + goldText(item.value) + ' · asking ' + goldText(row.price) + '</p>' +
+          '</div>' +
+          '<p class="auction-markup ' + auctionMarkupClass(pct) + '" title="Over its ' + goldText(item.value) + ' value">' + auctionMarkupLabel(pct) + '</p>' +
+          '<button type="button" data-auction-back="' + escapeHtml(row.id) + '">Take back</button>' +
+        '</article>';
+      }).join('')
+      : '<p class="spoop-on-block-empty">Nothing of theirs is on the block.</p>';
+    return '<section class="spoop-on-block mt-4 rounded-xl border border-slate-700 bg-slate-800/60 p-4">' +
+      '<div class="flex flex-wrap items-baseline justify-between gap-3 mb-3">' +
+        '<h3 class="text-sm text-slate-300">On the Auction House</h3>' +
+        '<a class="spoop-on-block-link" href="/auction.html">' + rows.length + (rows.length === 1 ? ' lot' : ' lots') + '</a>' +
+      '</div>' +
+      '<div class="spoop-on-block-list">' + body + '</div>' +
+    '</section>';
+  }
+
+  function bindOnBlock(root) {
+    root.querySelectorAll('[data-auction-back]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const row = findListing(btn.getAttribute('data-auction-back'));
+        if (row) takeAuctionBack(row);
+      });
+    });
+  }
+
   function auctionSlotHtml(view) {
     const chips = [['', 'All', view.matched]].concat(AUCTION_SLOTS.map((pair) => [pair[0], pair[1], view.counts[pair[0]] || 0]));
     return chips.map((chip) => {
@@ -4136,21 +4201,27 @@
     const color = QUALITY_COLOR[item.quality];
     const border = color ? ' style="border-color:' + color + '"' : '';
     const sellerHref = '/spoop.html?name=' + encodeURIComponent(row.sellerKey || row.seller || '');
-    return '<article class="auction-row">' +
-      '<div class="auction-icon"' + border + '>' + itemIcon(item) + '</div>' +
-      '<div>' +
+    const pct = auctionMarkup(row.price, item.value);
+    return '<article class="auction-card">' +
+      '<div class="auction-card-top">' +
         '<p class="auction-lot">' + escapeHtml(auctionSlotName(auctionSlotKey(item))) + '</p>' +
-        '<p class="auction-name">' + escapeHtml(item.name || 'Item') + '</p>' +
-        '<p class="auction-seller"><a href="' + sellerHref + '">' + escapeHtml(row.seller || 'Unknown') + '</a> is selling</p>' +
-        '<p class="auction-value">Value ' + goldText(item.value) + '</p>' +
+        '<p class="auction-markup ' + auctionMarkupClass(pct) + '" title="Over its ' + goldText(item.value) + ' value">' + auctionMarkupLabel(pct) + '</p>' +
       '</div>' +
-      '<div class="auction-deal">' +
-        '<p class="auction-price">' + goldText(row.price) + '</p>' +
-        '<p class="auction-split">' + escapeHtml(row.seller || 'Seller') + ' receives ' + Number(row.payout || 0).toLocaleString() + ' · house keeps ' + Number(row.cut || 0).toLocaleString() + '</p>' +
-        '<div class="auction-actions">' +
-          '<button type="button" data-buy="' + escapeHtml(row.id) + '">Buy</button>' +
-          '<button type="button" class="is-quiet" data-back="' + escapeHtml(row.id) + '">Take back</button>' +
+      '<div class="auction-card-item">' +
+        '<div class="auction-icon"' + border + '>' + itemIcon(item) + '</div>' +
+        '<div class="min-w-0">' +
+          '<p class="auction-name">' + escapeHtml(item.name || 'Item') + '</p>' +
+          '<p class="auction-seller"><a href="' + sellerHref + '">' + escapeHtml(row.seller || 'Unknown') + '</a> is selling</p>' +
         '</div>' +
+      '</div>' +
+      '<dl class="auction-figures">' +
+        '<div><dt>Value</dt><dd>' + Number(item.value || 0).toLocaleString() + '</dd></div>' +
+        '<div class="is-ask"><dt>Asking</dt><dd>' + Number(row.price || 0).toLocaleString() + '</dd></div>' +
+        '<div><dt>Seller gets</dt><dd>' + Number(row.payout || 0).toLocaleString() + '</dd></div>' +
+        '<div><dt>House keeps</dt><dd>' + Number(row.cut || 0).toLocaleString() + '</dd></div>' +
+      '</dl>' +
+      '<div class="auction-actions">' +
+        '<button type="button" data-buy="' + escapeHtml(row.id) + '">Buy</button>' +
       '</div>' +
     '</article>';
   }
@@ -4193,12 +4264,6 @@
         if (row) openAuctionBuy(row);
       });
     });
-    list.querySelectorAll('[data-back]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const row = findListing(btn.getAttribute('data-back'));
-        if (row) takeAuctionBack(row);
-      });
-    });
   }
 
   function buyerChoices(listing) {
@@ -4229,7 +4294,7 @@
     overlay.innerHTML =
       '<form class="auction-ask" role="dialog" aria-modal="true" aria-labelledby="auction-buy-title">' +
         '<h2 id="auction-buy-title">Buy ' + escapeHtml(listing.item && listing.item.name) + '</h2>' +
-        '<p>' + escapeHtml(listing.seller || 'Someone') + ' is asking ' + goldText(listing.price) + '. They receive ' + Number(listing.payout || 0).toLocaleString() + ', and the house keeps ' + Number(listing.cut || 0).toLocaleString() + '.</p>' +
+        '<p>' + escapeHtml(listing.seller || 'Someone') + ' is asking ' + goldText(listing.price) + ', ' + auctionMarkupLabel(auctionMarkup(listing.price, listing.item && listing.item.value)) + ' over its ' + goldText(listing.item && listing.item.value) + ' value. They receive ' + Number(listing.payout || 0).toLocaleString() + ', and the house keeps ' + Number(listing.cut || 0).toLocaleString() + '.</p>' +
         '<label>Who pays<select name="buyer">' + options + '</select></label>' +
         '<p class="auction-ask-error" data-error' + (canBuy ? ' hidden' : '') + '>' + (canBuy ? '' : 'No spoop can pay for this right now.') + '</p>' +
         '<div class="auction-ask-actions">' +

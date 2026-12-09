@@ -2348,24 +2348,105 @@ body[data-page="auction"] .spoop-page {
 }
 
 .auction-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
 }
 
-.auction-row {
-  display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) auto;
-  gap: 14px;
-  align-items: center;
-  padding: 10px 12px;
+.auction-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
   border: 1px solid #6a5334;
-  border-radius: 2px;
+  border-radius: 3px;
   background:
-    linear-gradient(180deg, rgba(255, 214, 140, 0.08), transparent 46%),
-    linear-gradient(180deg, #3a2918, #24180f);
-  box-shadow: inset 0 1px 0 rgba(255, 226, 170, 0.22), 0 3px 0 #120c08;
+    linear-gradient(180deg, rgba(255, 214, 140, 0.12), transparent 48%),
+    linear-gradient(165deg, #43301a 0%, #1c130c 72%);
+  box-shadow: inset 0 1px 0 rgba(255, 226, 170, 0.28), 0 4px 0 #100c08;
 }
+
+.auction-card-top,
+.auction-card-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.auction-card-top { justify-content: space-between; }
+
+.auction-card-item { min-width: 0; }
+
+.auction-markup {
+  margin: 0;
+  padding: 3px 8px;
+  border-radius: 99px;
+  font-family: "RuneScape Bold 12", "RuneScape Plain 12", sans-serif;
+  font-size: 15px;
+  letter-spacing: 0.03em;
+  line-height: 1;
+  text-shadow: 1px 1px 0 #000;
+  white-space: nowrap;
+}
+
+.auction-markup.is-fair {
+  color: #d8ffe0;
+  background: rgba(28, 78, 40, 0.85);
+  border: 1px solid #3dba5a;
+}
+
+.auction-markup.is-warm {
+  color: #fff1c2;
+  background: rgba(110, 72, 16, 0.9);
+  border: 1px solid #e0b03a;
+}
+
+.auction-markup.is-hot {
+  color: #ffe0d0;
+  background: rgba(122, 36, 16, 0.92);
+  border: 1px solid #e07040;
+}
+
+.auction-figures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 14px;
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid rgba(240, 216, 120, 0.22);
+}
+
+.auction-figures div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.auction-figures dt {
+  color: #b8a888;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.auction-figures dd {
+  margin: 0;
+  color: #fff6df;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.auction-figures .is-ask dd {
+  color: #fff34d;
+  font-family: "RuneScape Bold 12", "RuneScape Plain 12", sans-serif;
+  font-size: 18px;
+  text-shadow: 1px 1px 0 #000;
+}
+
+.auction-card .auction-actions button { width: 100%; }
 
 .auction-lot {
   margin: 0 0 2px;
@@ -2421,24 +2502,6 @@ body[data-page="auction"] .spoop-page {
 }
 
 .auction-seller a:hover { text-decoration: underline; }
-
-.auction-deal {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
-}
-
-.auction-price {
-  margin: 0;
-  color: #fff34d;
-  font-family: "RuneScape Bold 12", "RuneScape Plain 12", sans-serif;
-  font-size: 22px;
-  font-variant-numeric: tabular-nums;
-  text-shadow: 1px 1px 0 #000;
-}
-
-.auction-split { text-align: right; }
 
 .auction-actions {
   display: flex;
@@ -2574,6 +2637,75 @@ body[data-page="auction"] .spoop-page {
   cursor: default;
 }
 
+.spoop-on-block-link {
+  color: #f0d878;
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.spoop-on-block-link:hover { color: #fff6df; }
+
+.spoop-on-block-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.spoop-on-block-row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto auto;
+  gap: 10px;
+  align-items: center;
+  padding: 8px;
+  border: 1px solid #3a2c1c;
+  border-radius: 6px;
+  background: rgba(12, 9, 6, 0.45);
+}
+
+.spoop-on-block-row .auction-icon {
+  width: 52px;
+  height: 52px;
+}
+
+.spoop-on-block-row .auction-icon img,
+.spoop-on-block-row .auction-icon svg {
+  width: 32px;
+  height: 32px;
+}
+
+.spoop-on-block-name {
+  margin: 0;
+  color: #f8fafc;
+  font-size: 14px;
+}
+
+.spoop-on-block-meta,
+.spoop-on-block-empty {
+  margin: 2px 0 0;
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.spoop-on-block-empty { margin: 0; }
+
+.spoop-on-block-row button {
+  padding: 6px 10px;
+  border: 1px solid #6a5334;
+  border-radius: 3px;
+  background: #241c14;
+  color: #e6d3a4;
+  font-family: "RuneScape Bold 12", "RuneScape Plain 12", sans-serif;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.spoop-on-block-row button:hover {
+  color: #fff8d6;
+  border-color: #f0d878;
+}
+
 @media (max-width: 720px) {
   .spoop-top .spoop-arena {
     padding: 8px 12px 8px 8px;
@@ -2593,11 +2725,9 @@ body[data-page="auction"] .spoop-page {
 }
 
 @media (max-width: 640px) {
-  .auction-row { grid-template-columns: 64px minmax(0, 1fr); }
-  .auction-deal {
-    grid-column: 1 / -1;
-    align-items: flex-start;
+  .spoop-on-block-row {
+    grid-template-columns: 52px minmax(0, 1fr);
   }
-  .auction-split { text-align: left; }
-  .auction-actions { justify-content: flex-start; }
+  .spoop-on-block-row .auction-markup,
+  .spoop-on-block-row button { grid-column: 2; justify-self: start; }
 }
