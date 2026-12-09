@@ -1509,6 +1509,10 @@
   }
 
   let feedSort = 'recent';
+  let auctionQuery = '';
+  let auctionSort = 'new';
+  let auctionBusy = false;
+  let auctionTimer = null;
 
   function bindFeedSort(root, spoops) {
     const select = root.querySelector('.spoop-feed-sort select');
@@ -2198,6 +2202,26 @@
     return '<div class="spoop-bank-grid flex flex-wrap gap-1">' + lead + bankItemCells(shown, spoop) + emptyBankCells(blanks) + '</div>';
   }
 
+  function houseMark() {
+    return '<svg class="spoop-house-mark" viewBox="0 0 32 32" aria-hidden="true">' +
+      '<ellipse cx="16" cy="23" rx="11" ry="4.2" fill="#c4922a"/>' +
+      '<ellipse cx="16" cy="19" rx="11" ry="4.2" fill="#e6b325"/>' +
+      '<ellipse cx="16" cy="15" rx="11" ry="4.2" fill="#f0d878"/>' +
+      '<ellipse cx="16" cy="15" rx="6" ry="2" fill="#a87420"/>' +
+    '</svg>';
+  }
+
+  function spoopNav(current) {
+    const arenaOn = current === 'arena' ? ' is-on' : '';
+    const houseOn = current === 'house' ? ' is-on' : '';
+    return '<div class="spoop-nav">' +
+      '<a class="spoop-arena' + arenaOn + '" href="/raid3d.html?live">' +
+        '<img src="/assets/Combat_icon.png" alt="" width="32" height="32">Arena</a>' +
+      '<a class="spoop-arena spoop-house' + houseOn + '" href="/auction.html">' +
+        houseMark() + 'Auction House</a>' +
+    '</div>';
+  }
+
   function renderDetail(state) {
     const root = document.getElementById('spoop-root');
     const params = new URLSearchParams(window.location.search);
@@ -2315,7 +2339,10 @@
       '<header class="spoop-hero">' +
         '<div class="spoop-hero-bar">' +
           '<a class="spoop-back" href="/spoops.html"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M7.2 2.4 1.6 8l5.6 5.6 1.1-1.1L4.6 8.8H14.4V7.2H4.6l3.7-3.7z"/></svg>Back To Spoops</a>' +
-          '<p id="spoop-clock" class="spoop-hero-clock"></p>' +
+          '<div class="spoop-hero-tools">' +
+            spoopNav('') +
+            '<p id="spoop-clock" class="spoop-hero-clock"></p>' +
+          '</div>' +
         '</div>' +
         '<div class="spoop-hero-main">' +
           '<div class="spoop-portrait">' +
@@ -3682,7 +3709,9 @@
     const menu = document.createElement('div');
     menu.className = 'spoop-menu gear-menu';
     menu.setAttribute('role', 'menu');
-    menu.innerHTML = wear + '<button type="button" role="menuitem" data-act="sell">Sell</button>';
+    menu.innerHTML = wear +
+      '<button type="button" role="menuitem" data-act="sell">Sell</button>' +
+      '<button type="button" role="menuitem" data-act="auction">Sell on Auction House</button>';
     document.body.appendChild(menu);
     const slotRect = slot.getBoundingClientRect();
     const menuRect = menu.getBoundingClientRect();
@@ -3705,6 +3734,7 @@
       if (act === 'equip') wearPiece(name, 'equip', item.id);
       else if (act === 'unequip') wearPiece(name, 'unequip', item.id);
       else if (act === 'sell') sellBankPiece(name, item.id, item.name, item.value);
+      else if (act === 'auction') openAuctionAsk(name, item);
     });
     gearMenu = menu;
     gearMenuSlot = slot;
@@ -3945,6 +3975,330 @@
     }
   }
 
+  function goldText(n) {
+    return Number(n || 0).toLocaleString() + ' gold';
+  }
+
+  function openAuctionAsk(name, item) {
+    if (selling || !item || !window.AuctionMath) {
+      if (!window.AuctionMath) window.alert('The Auction House could not load.');
+      return;
+    }
+    const base = Math.max(1, Math.round(Number(item.value) || 0));
+    const min = window.AuctionMath.minPrice(base);
+    const overlay = document.createElement('div');
+    overlay.className = 'roll-overlay';
+    overlay.innerHTML =
+      '<form class="auction-ask" role="dialog" aria-modal="true" aria-labelledby="auction-ask-title">' +
+        '<h2 id="auction-ask-title">Sell ' + escapeHtml(item.name) + '</h2>' +
+        '<p>The buyer pays this price. The house keeps 5%. The lowest price still pays you the full ' + goldText(base) + ' it is worth.</p>' +
+        '<label>Price<input name="price" inputmode="numeric" autocomplete="off" value="' + min.toLocaleString() + '" aria-describedby="auction-ask-note"></label>' +
+        '<dl>' +
+          '<div><dt>Value</dt><dd>' + goldText(base) + '</dd></div>' +
+          '<div><dt>Lowest</dt><dd>' + goldText(min) + '</dd></div>' +
+          '<div><dt>You receive</dt><dd data-payout>' + goldText(min - window.AuctionMath.cut(min)) + '</dd></div>' +
+          '<div><dt>House keeps</dt><dd data-cut>' + goldText(window.AuctionMath.cut(min)) + '</dd></div>' +
+        '</dl>' +
+        '<p id="auction-ask-note">Up to 999,000,000 gold.</p>' +
+        '<p class="auction-ask-error" data-error hidden></p>' +
+        '<div class="auction-ask-actions">' +
+          '<button type="button" data-cancel>Cancel</button>' +
+          '<button type="submit">List it</button>' +
+        '</div>' +
+      '</form>';
+    const form = overlay.querySelector('form');
+    const input = form.querySelector('input');
+    const error = form.querySelector('[data-error]');
+    const submit = form.querySelector('[type="submit"]');
+    const payout = form.querySelector('[data-payout]');
+    const house = form.querySelector('[data-cut]');
+    let quoted = window.AuctionMath.quote(min, base);
+    const paintQuote = () => {
+      quoted = window.AuctionMath.quote(input.value, base);
+      if (quoted.ok) {
+        error.hidden = true;
+        error.textContent = '';
+        payout.textContent = goldText(quoted.payout);
+        house.textContent = goldText(quoted.cut);
+        submit.disabled = false;
+      } else {
+        error.hidden = false;
+        error.textContent = quoted.error;
+        payout.textContent = '—';
+        house.textContent = '—';
+        submit.disabled = true;
+      }
+    };
+    input.addEventListener('input', paintQuote);
+    const close = () => {
+      document.removeEventListener('keydown', onKey);
+      overlay.remove();
+    };
+    const onKey = (ev) => {
+      if (ev.key === 'Escape') close();
+    };
+    form.addEventListener('click', (ev) => {
+      if (ev.target.closest('[data-cancel]')) close();
+    });
+    overlay.addEventListener('click', (ev) => {
+      if (ev.target === overlay) close();
+    });
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      paintQuote();
+      if (!quoted.ok || selling) return;
+      selling = true;
+      submit.disabled = true;
+      try {
+        const data = await api('/api/spoops', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'auction-list', name, item: item.id, price: quoted.price }),
+        });
+        close();
+        render(data);
+      } catch (err) {
+        error.hidden = false;
+        error.textContent = err.message;
+        submit.disabled = false;
+      } finally {
+        selling = false;
+      }
+    });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(overlay);
+    input.focus();
+    input.select();
+  }
+
+  function auctionRows(state) {
+    const q = auctionQuery.trim().toLowerCase();
+    let rows = ((state && state.auction) || []).slice();
+    const total = rows.length;
+    if (q) {
+      rows = rows.filter((row) => {
+        const name = row.item && row.item.name || '';
+        return (name + ' ' + (row.seller || '')).toLowerCase().includes(q);
+      });
+    }
+    if (auctionSort === 'low') rows.sort((a, b) => a.price - b.price || String(a.item && a.item.name).localeCompare(String(b.item && b.item.name)));
+    else if (auctionSort === 'high') rows.sort((a, b) => b.price - a.price || String(a.item && a.item.name).localeCompare(String(b.item && b.item.name)));
+    else if (auctionSort === 'seller') rows.sort((a, b) => String(a.seller).localeCompare(String(b.seller)) || String(a.item && a.item.name).localeCompare(String(b.item && b.item.name)));
+    return { rows, total };
+  }
+
+  function auctionRowHtml(row) {
+    const item = row.item || {};
+    const color = QUALITY_COLOR[item.quality];
+    const border = color ? ' style="border-color:' + color + '"' : '';
+    const sellerHref = '/spoop.html?name=' + encodeURIComponent(row.sellerKey || row.seller || '');
+    return '<article class="auction-row">' +
+      '<div class="auction-icon"' + border + '>' + itemIcon(item) + '</div>' +
+      '<div>' +
+        '<p class="auction-name">' + escapeHtml(item.name || 'Item') + '</p>' +
+        '<p class="auction-seller"><a href="' + sellerHref + '">' + escapeHtml(row.seller || 'Unknown') + '</a> is selling</p>' +
+        '<p class="auction-value">Value ' + goldText(item.value) + '</p>' +
+      '</div>' +
+      '<div class="auction-deal">' +
+        '<p class="auction-price">' + goldText(row.price) + '</p>' +
+        '<p class="auction-split">' + escapeHtml(row.seller || 'Seller') + ' receives ' + Number(row.payout || 0).toLocaleString() + ' · house keeps ' + Number(row.cut || 0).toLocaleString() + '</p>' +
+        '<div class="auction-actions">' +
+          '<button type="button" data-buy="' + escapeHtml(row.id) + '">Buy</button>' +
+          '<button type="button" class="is-quiet" data-back="' + escapeHtml(row.id) + '">Take back</button>' +
+        '</div>' +
+      '</div>' +
+    '</article>';
+  }
+
+  function findListing(id) {
+    return ((lastState && lastState.auction) || []).find((row) => String(row.id) === String(id)) || null;
+  }
+
+  function paintAuctionList() {
+    const list = document.querySelector('.auction-list');
+    const count = document.querySelector('[data-auction-count]');
+    if (!list || !lastState) return;
+    const view = auctionRows(lastState);
+    if (count) {
+      const shown = view.rows.length === view.total
+        ? view.total + (view.total === 1 ? ' listing' : ' listings')
+        : view.rows.length + ' of ' + view.total;
+      count.textContent = shown;
+    }
+    list.innerHTML = view.rows.length
+      ? view.rows.map(auctionRowHtml).join('')
+      : '<p class="auction-empty">' + (view.total ? 'Nothing matches.' : 'Nothing is for sale. Right-click a worn or banked item and choose Sell on Auction House.') + '</p>';
+    bindAuctionRows(list);
+  }
+
+  function bindAuctionRows(list) {
+    list.querySelectorAll('[data-buy]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const row = findListing(btn.getAttribute('data-buy'));
+        if (row) openAuctionBuy(row);
+      });
+    });
+    list.querySelectorAll('[data-back]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const row = findListing(btn.getAttribute('data-back'));
+        if (row) takeAuctionBack(row);
+      });
+    });
+  }
+
+  function buyerChoices(listing) {
+    const slots = (lastState && lastState.bankSlots) || 48;
+    return ((lastState && lastState.spoops) || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name))).map((spoop) => {
+      const mine = spoopKey(spoop) === listing.sellerKey || spoop.name === listing.seller;
+      const gold = Number(spoop.gold) || 0;
+      const full = (spoop.bank || []).length >= slots;
+      const poor = gold < Number(listing.price);
+      const why = mine ? 'selling it' : full ? 'bank full' : poor ? 'not enough gold' : '';
+      return {
+        key: spoopKey(spoop),
+        label: spoop.name + ' · ' + gold.toLocaleString() + ' gold' + (why ? ' · ' + why : ''),
+        disabled: !!why,
+      };
+    });
+  }
+
+  function openAuctionBuy(listing) {
+    if (auctionBusy) return;
+    const choices = buyerChoices(listing);
+    const options = choices.map((choice) =>
+      '<option value="' + escapeHtml(choice.key) + '"' + (choice.disabled ? ' disabled' : '') + '>' + escapeHtml(choice.label) + '</option>'
+    ).join('');
+    const canBuy = choices.some((choice) => !choice.disabled);
+    const overlay = document.createElement('div');
+    overlay.className = 'roll-overlay';
+    overlay.innerHTML =
+      '<form class="auction-ask" role="dialog" aria-modal="true" aria-labelledby="auction-buy-title">' +
+        '<h2 id="auction-buy-title">Buy ' + escapeHtml(listing.item && listing.item.name) + '</h2>' +
+        '<p>' + escapeHtml(listing.seller || 'Someone') + ' is asking ' + goldText(listing.price) + '. They receive ' + Number(listing.payout || 0).toLocaleString() + ', and the house keeps ' + Number(listing.cut || 0).toLocaleString() + '.</p>' +
+        '<label>Who pays<select name="buyer">' + options + '</select></label>' +
+        '<p class="auction-ask-error" data-error' + (canBuy ? ' hidden' : '') + '>' + (canBuy ? '' : 'No spoop can pay for this right now.') + '</p>' +
+        '<div class="auction-ask-actions">' +
+          '<button type="button" data-cancel>Cancel</button>' +
+          '<button type="submit"' + (canBuy ? '' : ' disabled') + '>Buy</button>' +
+        '</div>' +
+      '</form>';
+    const form = overlay.querySelector('form');
+    const select = form.querySelector('select');
+    const first = choices.find((choice) => !choice.disabled);
+    if (first && select) select.value = first.key;
+    const close = () => {
+      document.removeEventListener('keydown', onKey);
+      overlay.remove();
+    };
+    const onKey = (ev) => {
+      if (ev.key === 'Escape') close();
+    };
+    form.addEventListener('click', (ev) => {
+      if (ev.target.closest('[data-cancel]')) close();
+    });
+    overlay.addEventListener('click', (ev) => {
+      if (ev.target === overlay) close();
+    });
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      if (auctionBusy || !select || !select.value) return;
+      const submit = form.querySelector('[type="submit"]');
+      const error = form.querySelector('[data-error]');
+      auctionBusy = true;
+      if (submit) submit.disabled = true;
+      try {
+        const data = await api('/api/spoops', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'auction-buy', name: select.value, listing: listing.id }),
+        });
+        close();
+        render(data);
+      } catch (err) {
+        if (error) {
+          error.hidden = false;
+          error.textContent = err.message;
+        }
+        if (submit) submit.disabled = false;
+      } finally {
+        auctionBusy = false;
+      }
+    });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(overlay);
+    if (select) select.focus();
+  }
+
+  async function takeAuctionBack(listing) {
+    if (auctionBusy) return;
+    const yes = await askConfirm({
+      title: 'Take back ' + (listing.item && listing.item.name || 'this item') + '?',
+      detail: escapeHtml(listing.item && listing.item.name || 'It') + ' goes back to ' + escapeHtml(listing.seller || 'the seller') + "'s bank.",
+      yes: 'Take back',
+    });
+    if (!yes) return;
+    auctionBusy = true;
+    try {
+      const data = await api('/api/spoops', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'auction-cancel', name: listing.sellerKey || listing.seller, listing: listing.id }),
+      });
+      render(data);
+    } catch (err) {
+      window.alert(err.message);
+    } finally {
+      auctionBusy = false;
+    }
+  }
+
+  function renderAuction(state) {
+    const root = document.getElementById('spoop-root');
+    if (!root) return;
+    root.innerHTML =
+      '<div class="auction-board">' +
+        '<div class="auction-tools">' +
+          '<input type="search" value="' + escapeHtml(auctionQuery) + '" placeholder="Search items or sellers" aria-label="Search the Auction House">' +
+          '<label class="auction-count">Sort ' +
+            '<select aria-label="Sort listings">' +
+              '<option value="new"' + (auctionSort === 'new' ? ' selected' : '') + '>Newest</option>' +
+              '<option value="low"' + (auctionSort === 'low' ? ' selected' : '') + '>Price, low</option>' +
+              '<option value="high"' + (auctionSort === 'high' ? ' selected' : '') + '>Price, high</option>' +
+              '<option value="seller"' + (auctionSort === 'seller' ? ' selected' : '') + '>Seller</option>' +
+            '</select>' +
+          '</label>' +
+          '<p class="auction-count" data-auction-count></p>' +
+        '</div>' +
+        '<div class="auction-list"></div>' +
+      '</div>';
+    const search = root.querySelector('input');
+    const sort = root.querySelector('select');
+    if (search) {
+      search.addEventListener('input', () => {
+        auctionQuery = search.value;
+        paintAuctionList();
+      });
+    }
+    if (sort) {
+      sort.addEventListener('change', () => {
+        auctionSort = sort.value || 'new';
+        paintAuctionList();
+      });
+    }
+    paintAuctionList();
+    if (!auctionTimer) {
+      auctionTimer = window.setInterval(() => {
+        if (document.hidden || document.querySelector('.roll-overlay') || auctionBusy) return;
+        if (document.body.getAttribute('data-page') !== 'auction') return;
+        api('/api/spoops').then((data) => {
+          if (document.querySelector('.roll-overlay') || auctionBusy) return;
+          lastState = data;
+          paintAuctionList();
+        }).catch(() => {});
+      }, 20000);
+    }
+  }
+
   function paint(state) {
     document.querySelectorAll('canvas.spoop-sprite').forEach((canvas) => {
       const name = canvas.getAttribute('data-spoop');
@@ -3958,6 +4312,7 @@
     const page = document.body.getAttribute('data-page');
     const keepDuels = duelModalOpen;
     if (page === 'detail') renderDetail(state);
+    else if (page === 'auction') renderAuction(state);
     else renderList(state);
     if (keepDuels) openDuelModal(state);
     mountDebug(state);

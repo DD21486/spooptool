@@ -7,7 +7,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script>tailwind.config = { darkMode: 'class' };</script>
   <link rel="stylesheet" href="/css/runescape-fonts.css" />
-  <link rel="stylesheet" href="/css/spoops.css?v=skill-xp" />
+  <link rel="stylesheet" href="/css/spoops.css?v=auction-house" />
   <style>
     body { background-color: #090b10; }
   </style>
@@ -20,14 +20,21 @@
         <h1>Spoops</h1>
         <p class="spoop-lead">They train, loot, and fight on their own. <span id="spoop-clock"></span></p>
       </div>
-      <a class="spoop-arena" href="/raid3d.html?live">
-        <img src="/assets/Combat_icon.png" alt="" width="32" height="32">
-        Arena
-      </a>
+      <div class="spoop-nav">
+        <a class="spoop-arena" href="/raid3d.html?live">
+          <img src="/assets/Combat_icon.png" alt="" width="32" height="32">
+          Arena
+        </a>
+        <a class="spoop-arena spoop-house" href="/auction.html">
+          <svg class="spoop-house-mark" viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="23" rx="11" ry="4.2" fill="#c4922a"/><ellipse cx="16" cy="19" rx="11" ry="4.2" fill="#e6b325"/><ellipse cx="16" cy="15" rx="11" ry="4.2" fill="#f0d878"/><ellipse cx="16" cy="15" rx="6" ry="2" fill="#a87420"/></svg>
+          Auction House
+        </a>
+      </div>
     </header>
     <div id="spoop-root"></div>
   </div>
   <script src="/js/frozen.js?v=hold"></script>
-  <script src="/js/spoop.js?v=skill-xp"></script>
+  <script src="/js/auction-math.js?v=auction-house"></script>
+  <script src="/js/spoop.js?v=auction-house"></script>
 </body>
 </html>

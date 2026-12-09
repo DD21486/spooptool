@@ -1,5 +1,5 @@
 const { load, save, keepReminderMarks, peekArenaCard, saveArenaCard, peekDuelFlags, peekDuelState, loadReplays, attachReplays } = require('../lib/spoop/store');
-const { advance, openCrate, openHeldCrate, openMegaChest, useLamp, sellBankItem, sellJackpot, equipBankItem, unequipItem, applyWearRules, setCombatBuild, setTrainingFocus, setAutoSell, setEquipMode, issueDuel, cancelDuel, declineDuel, acceptDuel, presentWorld, presentDuelWatch, nextEventAfter, hungerNightBetween, STARTER_NAME, createWorld, hashString, mulberry32, arenaSnapshot, noteOddsHour, testArena, testRaid, testRaidNight } = require('../lib/spoop/engine');
+const { advance, openCrate, openHeldCrate, openMegaChest, useLamp, sellBankItem, sellJackpot, listAuctionItem, buyAuctionItem, cancelAuctionItem, equipBankItem, unequipItem, applyWearRules, setCombatBuild, setTrainingFocus, setAutoSell, setEquipMode, issueDuel, cancelDuel, declineDuel, acceptDuel, presentWorld, presentDuelWatch, nextEventAfter, hungerNightBetween, STARTER_NAME, createWorld, hashString, mulberry32, arenaSnapshot, noteOddsHour, testArena, testRaid, testRaidNight } = require('../lib/spoop/engine');
 const { publishEvents, publishArena, publishPk, takeDiscordQueue, deliverDiscord } = require('../lib/spoop/publish');
 const { sendDueArenaReminders } = require('../lib/spoop/arena-reminders');
 const { syncPk } = require('../lib/spoop/pk-settle');
@@ -365,6 +365,19 @@ async function handlePost(req) {
     if (!result.ok) return { status: 400, payload: { error: result.error } };
     const saved = await save(state, state.clock);
     if (!saved) return { status: 409, payload: { error: 'The world moved. Try the sale again.' } };
+    return { status: 200, payload: presentWorld(state, debug, [result.text]) };
+  }
+
+  if (action === 'auction-list' || action === 'auction-buy' || action === 'auction-cancel') {
+    const now = new Date(state.clock);
+    const result = action === 'auction-list'
+      ? listAuctionItem(state, spoop, body.item, body.price, now)
+      : action === 'auction-buy'
+        ? buyAuctionItem(state, spoop, body.listing, now)
+        : cancelAuctionItem(state, spoop, body.listing, now);
+    if (!result.ok) return { status: 400, payload: { error: result.error } };
+    const saved = await save(state, state.clock);
+    if (!saved) return { status: 409, payload: { error: 'The world moved. Try again.' } };
     return { status: 200, payload: presentWorld(state, debug, [result.text]) };
   }
 

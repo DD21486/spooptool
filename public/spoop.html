@@ -15,7 +15,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script>tailwind.config = { darkMode: 'class' };</script>
   <link rel="stylesheet" href="/css/runescape-fonts.css" />
-  <link rel="stylesheet" href="/css/spoops.css?v=bank-sort" />
+  <link rel="stylesheet" href="/css/spoops.css?v=auction-house" />
   <style>
     body { background-color: #090b10; }
     .spoop-sprite {
@@ -260,8 +260,9 @@
     .spoop-menu.gear-menu {
       position: fixed;
       z-index: 80;
-      min-width: 132px;
+      min-width: 210px;
     }
+    .spoop-menu.gear-menu button { white-space: nowrap; }
     .spoop-slot[data-gear] { cursor: pointer; }
     .roll-modal.compare-sheet {
       width: min(520px, 100%);
@@ -658,7 +659,8 @@
     <div id="spoop-root"></div>
   </div>
   <script src="/js/frozen.js?v=hold"></script>
-  <script src="/js/spoop.js?v=belt-icon"></script>
+  <script src="/js/auction-math.js?v=auction-house"></script>
+  <script src="/js/spoop.js?v=auction-house"></script>
   <script type="module" src="/js/raid3d/portrait.js"></script>
 </body>
 </html>
