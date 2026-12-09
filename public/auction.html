@@ -7,20 +7,17 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script>tailwind.config = { darkMode: 'class' };</script>
   <link rel="stylesheet" href="/css/runescape-fonts.css" />
-  <link rel="stylesheet" href="/css/spoops.css?v=auction-house" />
+  <link rel="stylesheet" href="/css/spoops.css?v=auction-hall" />
   <style>
     body { background-color: #090b10; }
   </style>
 </head>
 <body class="spoop-shell min-h-screen antialiased" data-page="auction">
   <div class="spoop-page">
-    <header class="spoop-top">
-      <div>
-        <a class="spoop-back" href="/spoops.html"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M7.2 2.4 1.6 8l5.6 5.6 1.1-1.1L4.6 8.8H14.4V7.2H4.6l3.7-3.7z"/></svg>Spoops</a>
-        <h1>Auction House</h1>
-        <p class="spoop-lead">Post gear from any spoop. The price starts at the item's value plus a 5% house cut, up to 999,000,000 gold. <span id="spoop-clock"></span></p>
-      </div>
-      <div class="spoop-nav">
+    <header class="auction-mast">
+      <div class="auction-mast-bar">
+        <a class="spoop-back" href="/spoops.html"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M7.2 2.4 1.6 8l5.6 5.6 1.1-1.1L4.6 8.8H14.4V7.2H4.6l3.7-3.7z"/></svg>Spoops</a>
+        <div class="spoop-nav">
         <a class="spoop-arena" href="/raid3d.html?live">
           <img src="/assets/Combat_icon.png" alt="" width="32" height="32">
           Arena
@@ -29,12 +26,18 @@
           <svg class="spoop-house-mark" viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="23" rx="11" ry="4.2" fill="#c4922a"/><ellipse cx="16" cy="19" rx="11" ry="4.2" fill="#e6b325"/><ellipse cx="16" cy="15" rx="11" ry="4.2" fill="#f0d878"/><ellipse cx="16" cy="15" rx="6" ry="2" fill="#a87420"/></svg>
           Auction House
         </a>
+        </div>
+      </div>
+      <div class="auction-sign">
+        <p class="auction-sign-kicker">Lots now calling</p>
+        <h1>Auction House</h1>
+        <p class="spoop-lead">Post gear from any spoop. The gavel price starts at the item's value plus a 5% house cut, up to 999,000,000 gold. <span id="spoop-clock"></span></p>
       </div>
     </header>
     <div id="spoop-root"></div>
   </div>
   <script src="/js/frozen.js?v=hold"></script>
   <script src="/js/auction-math.js?v=auction-house"></script>
-  <script src="/js/spoop.js?v=auction-house"></script>
+  <script src="/js/spoop.js?v=auction-hall"></script>
 </body>
 </html>

@@ -1511,6 +1511,7 @@
   let feedSort = 'recent';
   let auctionQuery = '';
   let auctionSort = 'new';
+  let auctionSlot = '';
   let auctionBusy = false;
   let auctionTimer = null;
 
@@ -4071,6 +4072,33 @@
     input.select();
   }
 
+  const AUCTION_SLOTS = [
+    ['weapon', 'Weapon'],
+    ['shield', 'Shield'],
+    ['head', 'Helm'],
+    ['body', 'Chest'],
+    ['legs', 'Legs'],
+    ['boots', 'Boots'],
+    ['gloves', 'Gloves'],
+    ['cape', 'Cape'],
+    ['neck', 'Amulet'],
+    ['ring', 'Ring'],
+    ['ammo', 'Ammo'],
+    ['belt', 'Belt'],
+    ['companion', 'Companion'],
+  ];
+
+  function auctionSlotKey(item) {
+    const slot = item && item.slot;
+    if (slot === 'ring2') return 'ring';
+    return slot || '';
+  }
+
+  function auctionSlotName(slot) {
+    const row = AUCTION_SLOTS.find((pair) => pair[0] === slot);
+    return row ? row[1] : 'Lot';
+  }
+
   function auctionRows(state) {
     const q = auctionQuery.trim().toLowerCase();
     let rows = ((state && state.auction) || []).slice();
@@ -4081,10 +4109,26 @@
         return (name + ' ' + (row.seller || '')).toLowerCase().includes(q);
       });
     }
+    const counts = {};
+    for (const row of rows) {
+      const key = auctionSlotKey(row.item);
+      counts[key] = (counts[key] || 0) + 1;
+    }
+    const matched = rows.length;
+    if (auctionSlot) rows = rows.filter((row) => auctionSlotKey(row.item) === auctionSlot);
     if (auctionSort === 'low') rows.sort((a, b) => a.price - b.price || String(a.item && a.item.name).localeCompare(String(b.item && b.item.name)));
     else if (auctionSort === 'high') rows.sort((a, b) => b.price - a.price || String(a.item && a.item.name).localeCompare(String(b.item && b.item.name)));
     else if (auctionSort === 'seller') rows.sort((a, b) => String(a.seller).localeCompare(String(b.seller)) || String(a.item && a.item.name).localeCompare(String(b.item && b.item.name)));
-    return { rows, total };
+    return { rows, total, matched, counts };
+  }
+
+  function auctionSlotHtml(view) {
+    const chips = [['', 'All', view.matched]].concat(AUCTION_SLOTS.map((pair) => [pair[0], pair[1], view.counts[pair[0]] || 0]));
+    return chips.map((chip) => {
+      const on = auctionSlot === chip[0];
+      return '<button type="button" data-slot="' + escapeHtml(chip[0]) + '" aria-pressed="' + on + '"' + (on ? ' class="is-on"' : '') + '>' +
+        escapeHtml(chip[1]) + '<span>' + chip[2] + '</span></button>';
+    }).join('');
   }
 
   function auctionRowHtml(row) {
@@ -4095,6 +4139,7 @@
     return '<article class="auction-row">' +
       '<div class="auction-icon"' + border + '>' + itemIcon(item) + '</div>' +
       '<div>' +
+        '<p class="auction-lot">' + escapeHtml(auctionSlotName(auctionSlotKey(item))) + '</p>' +
         '<p class="auction-name">' + escapeHtml(item.name || 'Item') + '</p>' +
         '<p class="auction-seller"><a href="' + sellerHref + '">' + escapeHtml(row.seller || 'Unknown') + '</a> is selling</p>' +
         '<p class="auction-value">Value ' + goldText(item.value) + '</p>' +
@@ -4120,14 +4165,24 @@
     if (!list || !lastState) return;
     const view = auctionRows(lastState);
     if (count) {
-      const shown = view.rows.length === view.total
-        ? view.total + (view.total === 1 ? ' listing' : ' listings')
+      const noun = view.rows.length === 1 ? ' lot' : ' lots';
+      count.textContent = view.rows.length === view.total
+        ? view.total + noun
         : view.rows.length + ' of ' + view.total;
-      count.textContent = shown;
+    }
+    const chips = document.querySelector('.auction-slots');
+    if (chips) {
+      chips.innerHTML = auctionSlotHtml(view);
+      chips.querySelectorAll('[data-slot]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          auctionSlot = btn.getAttribute('data-slot') || '';
+          paintAuctionList();
+        });
+      });
     }
     list.innerHTML = view.rows.length
       ? view.rows.map(auctionRowHtml).join('')
-      : '<p class="auction-empty">' + (view.total ? 'Nothing matches.' : 'Nothing is for sale. Right-click a worn or banked item and choose Sell on Auction House.') + '</p>';
+      : '<p class="auction-empty">' + (view.total ? 'Nothing on the block for that.' : 'The block is empty. Right-click a worn or banked item and choose Sell on Auction House.') + '</p>';
     bindAuctionRows(list);
   }
 
@@ -4269,6 +4324,7 @@
           '</label>' +
           '<p class="auction-count" data-auction-count></p>' +
         '</div>' +
+        '<div class="auction-slots" role="toolbar" aria-label="Filter by item type"></div>' +
         '<div class="auction-list"></div>' +
       '</div>';
     const search = root.querySelector('input');
