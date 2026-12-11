@@ -2819,38 +2819,24 @@ body[data-page="auction"] .spoop-set-step.is-off { color: #64748b; }
   }
   .spoop-on-block-row .auction-markup,
   .spoop-on-block-row button { grid-column: 2; justify-self: start; }
+}
 
 /* Skill tree */
-.spoop-tree-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin: 12px 0 0;
-  padding: 6px 12px 6px 8px;
-  border: 1px solid #8a6a2c;
-  border-radius: 2px;
-  background: linear-gradient(180deg, #2a1f10, #16100a);
-  box-shadow: inset 0 1px 0 rgba(255, 210, 140, 0.18);
-  color: #ffe9a8;
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.spoop-tree-btn:hover,
-.spoop-tree-btn:focus-visible {
-  border-color: #f0c14a;
-  outline: none;
-}
-
-.spoop-tree-btn img { width: 20px; height: 20px; image-rendering: pixelated; }
+.spoop-tree-btn { cursor: pointer; }
+.spoop-tree-btn img { image-rendering: pixelated; mix-blend-mode: normal; }
+.spoop-tree-btn:focus-visible { outline: none; box-shadow: 0 0 0 1px #ffe58a, 0 0 32px rgba(255, 196, 48, 0.85); }
 
 .spoop-tree-btn b {
   min-width: 20px;
-  padding: 1px 6px;
+  margin-left: 2px;
+  padding: 2px 6px;
   border-radius: 999px;
   background: #f0c14a;
   color: #1a1206;
+  font-family: "Segoe UI", ui-sans-serif, system-ui, sans-serif;
   font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0;
   text-align: center;
   animation: tree-badge 1.6s ease-in-out infinite;
 }

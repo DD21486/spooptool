@@ -2212,12 +2212,13 @@
     '</svg>';
   }
 
-  function spoopNav(current) {
+  function spoopNav(current, afterArena) {
     const arenaOn = current === 'arena' ? ' is-on' : '';
     const houseOn = current === 'house' ? ' is-on' : '';
     return '<div class="spoop-nav">' +
       '<a class="spoop-arena' + arenaOn + '" href="/raid3d.html?live">' +
         '<img src="/assets/Combat_icon.png" alt="" width="32" height="32">Arena</a>' +
+      (afterArena || '') +
       '<a class="spoop-arena spoop-house' + houseOn + '" href="/auction.html">' +
         houseMark() + 'Auction House</a>' +
     '</div>';
@@ -2226,8 +2227,8 @@
   function treeButtonHtml(spoop) {
     if (!spoop.tree) return '';
     const left = spoop.tree.available || 0;
-    return '<button type="button" class="spoop-tree-btn" data-tree-open aria-label="Open skill tree' + (left ? ', ' + left + ' points to spend' : '') + '">' +
-      '<img src="/assets/Skills_icon.png" alt="">' +
+    return '<button type="button" class="spoop-arena spoop-tree-btn" data-tree-open aria-label="Open skill tree' + (left ? ', ' + left + ' points to spend' : '') + '">' +
+      '<img src="/assets/Skills_icon.png" alt="" width="32" height="32">' +
       '<span>Skill tree</span>' +
       (left ? '<b>' + left + '</b>' : '') +
     '</button>';
@@ -2366,7 +2367,7 @@
         '<div class="spoop-hero-bar">' +
           '<a class="spoop-back" href="/spoops.html"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M7.2 2.4 1.6 8l5.6 5.6 1.1-1.1L4.6 8.8H14.4V7.2H4.6l3.7-3.7z"/></svg>Back To Spoops</a>' +
           '<div class="spoop-hero-tools">' +
-            spoopNav('') +
+            spoopNav('', treeButtonHtml(spoop)) +
             '<p id="spoop-clock" class="spoop-hero-clock"></p>' +
           '</div>' +
         '</div>' +
@@ -2383,7 +2384,6 @@
               '<li class="spoop-pill"><span>Arena</span><strong class="win">' + spoop.arenaWins + 'W</strong><strong class="loss">' + spoop.arenaLosses + 'L</strong></li>' +
               '<li class="spoop-pill"><span>Duels</span><strong class="win">' + (spoop.duelWins || 0) + 'W</strong><strong class="loss">' + (spoop.duelLosses || 0) + 'L</strong></li>' +
             '</ul>' +
-            treeButtonHtml(spoop) +
             follower +
             pk +
           '</div>' +
