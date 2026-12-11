@@ -1,5 +1,5 @@
 const { load, save, keepReminderMarks, peekArenaCard, saveArenaCard, peekDuelFlags, peekDuelState, loadReplays, attachReplays } = require('../lib/spoop/store');
-const { advance, openCrate, openHeldCrate, openMegaChest, useLamp, sellBankItem, sellJackpot, listAuctionItem, buyAuctionItem, cancelAuctionItem, equipBankItem, unequipItem, applyWearRules, setCombatBuild, setTrainingFocus, setAutoSell, setEquipMode, issueDuel, cancelDuel, declineDuel, acceptDuel, presentWorld, presentDuelWatch, nextEventAfter, hungerNightBetween, STARTER_NAME, createWorld, hashString, mulberry32, arenaSnapshot, noteOddsHour, testArena, testRaid, testRaidNight } = require('../lib/spoop/engine');
+const { advance, openCrate, openHeldCrate, openMegaChest, useLamp, sellBankItem, sellJackpot, listAuctionItem, buyAuctionItem, cancelAuctionItem, equipBankItem, unequipItem, applyWearRules, setCombatBuild, setTrainingFocus, setAutoSell, setEquipMode, issueDuel, cancelDuel, declineDuel, acceptDuel, presentWorld, presentDuelWatch, nextEventAfter, hungerNightBetween, STARTER_NAME, createWorld, hashString, mulberry32, arenaSnapshot, noteOddsHour, testArena, testRaid, testRaidNight, learnTreeNode, saveSkillTree, resetSkillTree, setTreePreviewLive } = require('../lib/spoop/engine');
 const { publishEvents, publishArena, publishPk, takeDiscordQueue, deliverDiscord } = require('../lib/spoop/publish');
 const { sendDueArenaReminders } = require('../lib/spoop/arena-reminders');
 const { syncPk } = require('../lib/spoop/pk-settle');
@@ -287,6 +287,30 @@ async function handlePost(req) {
     const saved = await save(state, state.clock);
     if (!saved) return { status: 409, payload: { error: 'The world moved. Try again.' } };
     return { status: 200, payload: presentWorld(state, debug) };
+  }
+
+  if (action === 'tree') {
+    const now = new Date(state.clock);
+    const op = String(body.op || '');
+    let result;
+    if (op === 'save') {
+      result = saveSkillTree(state, spoop, body.ranks, now);
+    } else if (op === 'learn') {
+      result = learnTreeNode(state, spoop, body.node, now);
+    } else if (op === 'reset') {
+      // Localhost resets are unlimited; everyone else gets a few once the tree is live.
+      result = resetSkillTree(spoop, now, { unlimited: debug });
+    } else if (op === 'live') {
+      if (!debug) return { status: 403, payload: { error: 'Not available.' } };
+      setTreePreviewLive(!!body.live);
+      return { status: 200, payload: presentWorld(state, debug, [body.live ? 'Skill tree effects on for this preview.' : 'Skill tree effects off.']) };
+    } else {
+      result = { ok: false, error: 'Unknown skill tree action' };
+    }
+    if (!result.ok) return { status: 400, payload: { error: result.error } };
+    const saved = await save(state, state.clock);
+    if (!saved) return { status: 409, payload: { error: 'The world moved. Try again.' } };
+    return { status: 200, payload: presentWorld(state, debug, [result.text]) };
   }
 
   if (action === 'focus') {

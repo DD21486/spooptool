@@ -2184,7 +2184,7 @@
   }
 
   function bankBodyHtml(spoop, state, mode) {
-    const bankSlots = state.bankSlots || 48;
+    const bankSlots = spoop.bankSlots || state.bankSlots || 48;
     const shown = sortBankItems(spoop.bank || [], mode).slice(0, bankSlots);
     const lead = bankLeadHtml(spoop, state);
     if (mode === 'style') {
@@ -2223,6 +2223,29 @@
     '</div>';
   }
 
+  function treeButtonHtml(spoop) {
+    if (!spoop.tree) return '';
+    const left = spoop.tree.available || 0;
+    return '<button type="button" class="spoop-tree-btn" data-tree-open aria-label="Open skill tree' + (left ? ', ' + left + ' points to spend' : '') + '">' +
+      '<img src="/assets/Skills_icon.png" alt="">' +
+      '<span>Skill tree</span>' +
+      (left ? '<b>' + left + '</b>' : '') +
+    '</button>';
+  }
+
+  let treeAutoOpened = false;
+
+  function bindTreeButton(root, state, spoop) {
+    const btn = root.querySelector('[data-tree-open]');
+    if (!btn || !window.SpoopTree) return;
+    const open = () => window.SpoopTree.open(state, spoopKey(spoop), render);
+    btn.addEventListener('click', open);
+    if (!treeAutoOpened && new URLSearchParams(window.location.search).get('tree') === '1') {
+      treeAutoOpened = true;
+      open();
+    }
+  }
+
   function renderDetail(state) {
     const root = document.getElementById('spoop-root');
     const params = new URLSearchParams(window.location.search);
@@ -2258,7 +2281,7 @@
         : 'Top gear tier';
     const goal = spoop.goldGoal || { progress: 0, name: 'Bronze crate', cost: 100 };
     const grid = EQUIP_GRID.map((row) => row.map((slot) => gearCell(slot, slot ? spoop.equipped[slot] : null, spoop)).join('')).join('');
-    const bankSlots = state.bankSlots || 48;
+    const bankSlots = spoop.bankSlots || state.bankSlots || 48;
     const bankSort = bankSortFor(spoop);
     const bankSortOptions = BANK_SORTS.map(([id, label]) =>
       '<option value="' + id + '"' + (bankSort === id ? ' selected' : '') + '>' + label + '</option>'
@@ -2269,14 +2292,16 @@
       ? '<p class="text-sm ' + (fight.won ? 'text-emerald-300' : 'text-rose-300') + '">' + escapeHtml(fight.summary) + '</p>' +
         '<ol class="mt-2 text-xs text-slate-400 space-y-0.5">' + fight.lines.map((line) => '<li>' + escapeHtml(line) + '</li>').join('') + '</ol>'
       : '<p class="text-slate-600 text-sm">No arena fight yet. Fights resolve at 9:00pm ET.</p>';
+    const crateOff = Number(spoop.crateDiscount) || 0;
     const crateButton = (crate) => {
-      const afford = spoop.gold >= crate.cost;
+      const cost = crateOff ? Math.max(1, Math.round(crate.cost * (1 - crateOff / 100))) : crate.cost;
+      const afford = spoop.gold >= cost;
       const tint = crate.tint || TIER_COLORS[crate.tier] || '#94a3b8';
       return '<button type="button" data-crate="' + escapeHtml(crate.id) + '" class="crate-btn flex items-center gap-2 text-left rounded-lg border border-slate-700 bg-slate-900/80 px-3 py-2' + (afford ? '' : ' opacity-45') + '" style="border-left:3px solid ' + tint + '">' +
         crateIcon(tint) +
         '<span class="min-w-0">' +
           '<span class="block text-sm text-slate-100">' + escapeHtml(crate.name) + '</span>' +
-          '<span class="block text-xs text-amber-200/90">' + priceLabel(crate.cost) + ' gold</span>' +
+          '<span class="block text-xs text-amber-200/90">' + priceLabel(cost) + ' gold' + (crateOff ? ' <span class="text-emerald-300">−' + crateOff + '%</span>' : '') + '</span>' +
         '</span>' +
       '</button>';
     };
@@ -2358,6 +2383,7 @@
               '<li class="spoop-pill"><span>Arena</span><strong class="win">' + spoop.arenaWins + 'W</strong><strong class="loss">' + spoop.arenaLosses + 'L</strong></li>' +
               '<li class="spoop-pill"><span>Duels</span><strong class="win">' + (spoop.duelWins || 0) + 'W</strong><strong class="loss">' + (spoop.duelLosses || 0) + 'L</strong></li>' +
             '</ul>' +
+            treeButtonHtml(spoop) +
             follower +
             pk +
           '</div>' +
@@ -2452,6 +2478,7 @@
     });
     bindDuelBar(root);
     bindSkillRows(root);
+    bindTreeButton(root, state, spoop);
     const sendDuelBtn = root.querySelector('[data-duel-send]');
     if (sendDuelBtn) sendDuelBtn.addEventListener('click', () => sendDuel(spoopKey(spoop)));
     const duelGold = root.querySelector('[data-duel-gold]');
@@ -4519,6 +4546,7 @@
     if (page === 'detail') renderDetail(state);
     else if (page === 'auction') renderAuction(state);
     else renderList(state);
+    if (window.SpoopTree && window.SpoopTree.isOpen()) window.SpoopTree.refresh(state);
     if (keepDuels) openDuelModal(state);
     mountDebug(state);
     const clock = document.getElementById('spoop-clock');
