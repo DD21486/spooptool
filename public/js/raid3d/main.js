@@ -484,6 +484,7 @@ function loadFight(fight, opts) {
       from.attacks.push({ start: launch - ATTACK_IMPACT[kind] * dur, dur, kind, idx, flight, launch, style });
       return;
     }
+    if (hit.effect === 'poison') return;
     const nearHazard = (fight.hazards || []).some((hz) => Math.abs(hz.t1 - hit.t) < 0.35);
     if (!nearHazard) from.strikes.push({ start: hit.t - 0.24, end: hit.t + 0.2, idx });
   });
@@ -944,7 +945,7 @@ function drawOverlay() {
         const miss = hit.miss || !(hit.amount > 0);
         const attacker = actors.get(hit.from);
         const max = !miss && attacker && attacker.f.maxHit && hit.amount >= attacker.f.maxHit;
-        el.className = 'r3d-splat' + (miss ? ' is-miss' : '') + (max ? ' is-max' : '');
+        el.className = 'r3d-splat' + (hit.effect === 'poison' ? ' is-poison' : miss ? ' is-miss' : '') + (max ? ' is-max' : '');
         el.textContent = miss ? '0' : String(hit.amount);
         overlay.appendChild(el);
         splats.set(i, el);

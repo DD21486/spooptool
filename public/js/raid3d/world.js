@@ -191,6 +191,28 @@ const THEMES = {
     sky: '#1a0804', fog: ['#2a0c06', 16, 46], hemi: ['#ffb080', '#200604', 0.75], sun: ['#ffc090', 1.05],
     props: ['stalagmites', 'lava-cracks', 'bones'], particles: 'embers',
   },
+  webcave: {
+    shape: 'bowl', floor: ['#3a4030', '#343a2a', '#404836', '#2e3426'], worn: '#4a5240', wall: ['#1e2218', '#262a1e', '#181c12'],
+    liquid: { color: '#4a7a12', emissive: '#2a5a04', y: -0.5, opacity: 0.9, pools: true },
+    sky: '#080a06', fog: ['#12160e', 16, 44], hemi: ['#d8e8c0', '#0c1008', 0.6], sun: ['#e8f4d8', 0.8],
+    props: ['stalagmites', 'bones', 'cave-rocks', 'torches'], particles: 'spores',
+  },
+  chasm: {
+    shape: 'bowl', floor: ['#3a1a24', '#42202a', '#30141c', '#4a2430'], worn: '#5a2c38', wall: ['#1a0a10', '#240e16', '#12060a'],
+    liquid: { color: '#ff5a10', emissive: '#ff3a00', y: -0.5, lava: true, pools: true },
+    sky: '#10040a', fog: ['#200a14', 16, 46], hemi: ['#ffb4c8', '#14040a', 0.7], sun: ['#ffc4a8', 0.95],
+    props: ['pillars', 'lava-cracks', 'bones'], particles: 'embers',
+  },
+  delve: {
+    shape: 'bowl', floor: ['#2e2820', '#342c24', '#28221a', '#3a3228'], worn: '#463c30', wall: ['#141008', '#1c160e', '#0e0a06'],
+    sky: '#040302', fog: ['#0c0a06', 14, 40], hemi: ['#d8c8a8', '#080604', 0.5], sun: ['#f0e0c0', 0.75],
+    props: ['stalagmites', 'cave-rocks', 'supports', 'torches'], particles: 'dust',
+  },
+  fortis: {
+    shape: 'pit', floor: ['#f0d290', '#e4c47a', '#d8b466', '#f6dea6'], worn: '#c09450', wall: ['#5a4630', '#4a3a28', '#6a543a'],
+    sky: '#e8c890', fog: ['#f0d6a4', 30, 76], hemi: ['#fff4dc', '#7a5a30', 1.25], sun: ['#ffe8b0', 2.0],
+    props: ['pit', 'pillars'], particles: 'dust',
+  },
   // The spoop-vs-spoop pit: packed sand, a wooden lip, corner posts, and stands around it.
   pit: {
     shape: 'pit', floor: ['#e4c98a', '#d7b56e', '#c9a45a', '#edd6a0'], worn: '#b48a42', wall: ['#3a322c', '#2e2824', '#463c34'],
@@ -208,6 +230,7 @@ export const BOSS_SCENE = {
   dharok: 'crypt', guthan: 'crypt', torag: 'crypt', verac: 'crypt', ahrim: 'crypt', karil: 'crypt',
   chicken: 'coop', hespori: 'garden', kraken: 'cove', hydra: 'karuulm', kree: 'eyrie',
   nex: 'ancient', whisperer: 'shadow', zuk: 'inferno',
+  araxxor: 'webcave', yama: 'chasm', doom: 'delve', sol: 'fortis',
 };
 
 function heightFor(theme, x, z) {

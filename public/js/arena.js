@@ -1268,9 +1268,9 @@
     return { x: Math.round(Math.cos(a) * 46), y: Math.round(Math.sin(a) * 24) };
   }
 
-  function floater(x, y, amount, miss, bias) {
+  function floater(x, y, amount, miss, bias, poison) {
     const el = document.createElement('div');
-    el.className = 'hitsplat' + (miss ? ' is-zero' : '');
+    el.className = 'hitsplat' + (miss ? ' is-zero' : '') + (poison ? ' is-poison' : '');
     const num = document.createElement('span');
     num.textContent = miss ? '0' : String(amount);
     el.appendChild(num);
@@ -1473,6 +1473,12 @@
     if (!attacker || !victim || !to) return;
     setHp(victim, hit.hp);
     if (hit.effect === 'heal') return;
+    if (hit.effect === 'poison') {
+      floater(to.x, to.y, hit.amount, false, null, true);
+      if (!victim.monster) flashHurt(to);
+      pushFeed(escapeHtml(victim.name) + ' takes ' + hit.amount + ' poison', 'hit');
+      return;
+    }
     const bias = victim.monster ? splatBias(hit.from) : null;
     const miss = (hit.miss || !(hit.amount > 0)) && hit.effect !== 'madness';
     if (hit.effect === 'madness') to.madUntil = Number(hit.until) || Number(hit.t) + 5;
@@ -1657,7 +1663,7 @@
 
   function paintRaidScene(fight) {
     if (!pit) return;
-    pit.classList.remove('is-lair', 'is-pasture', 'is-sewer', 'is-crandor', 'is-wild', 'is-pool', 'is-hillcave', 'is-ungael', 'is-kennel', 'is-mossy', 'is-kbdlair', 'is-kqlair', 'is-shrine', 'is-abyss', 'is-ghorrock', 'is-ney', 'is-crypt', 'is-raid-wait', 'is-coop', 'is-garden', 'is-cove', 'is-karuulm', 'is-eyrie', 'is-ancient', 'is-shadow', 'is-inferno');
+    pit.classList.remove('is-lair', 'is-pasture', 'is-sewer', 'is-crandor', 'is-wild', 'is-pool', 'is-hillcave', 'is-ungael', 'is-kennel', 'is-mossy', 'is-kbdlair', 'is-kqlair', 'is-shrine', 'is-abyss', 'is-ghorrock', 'is-ney', 'is-crypt', 'is-raid-wait', 'is-coop', 'is-garden', 'is-cove', 'is-karuulm', 'is-eyrie', 'is-ancient', 'is-shadow', 'is-inferno', 'is-webcave', 'is-chasm', 'is-delve', 'is-fortis');
     if (!fight || fight.formation !== 'raid') return;
     const boss = (fight.fighters || []).find((f) => f.monster && !f.minion && f.monster !== 'rat');
     const scene = fight.scene || {

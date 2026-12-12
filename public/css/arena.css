@@ -1784,6 +1784,10 @@
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Cpath fill='%232a74d6' stroke='%230c3a72' stroke-width='1.4' d='M17 2c2.2 0 3.2 2.4 5.4 2.6 2.6-.6 5.2 1.4 4.6 4 2.6 1.4 3.4 4.6 1.8 6.6 2.2 2 1.6 5.4-.6 7 1.6 2.4.2 5.6-2.4 6.4.2 2.8-1.8 5.2-4.6 4.4-1.6 2.4-5 3.2-7 1.2-2 2-5.4 1.2-7-1.2-2.8.8-4.8-1.6-4.6-4.4-2.6-.8-4-4-2.4-6.4-1.8-1.6-1.2-5 .6-7 1.4-2.6 4.6-3.2 6.2-1.4C13.4 3.6 15 2 17 2z'/%3E%3C/svg%3E");
 }
 
+.hitsplat.is-poison {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Cpath fill='%232f9a1e' stroke='%230e3a06' stroke-width='1.4' d='M17 2c2.2 0 3.2 2.4 5.4 2.6 2.6-.6 5.2 1.4 4.6 4 2.6 1.4 3.4 4.6 1.8 6.6 2.2 2 1.6 5.4-.6 7 1.6 2.4.2 5.6-2.4 6.4.2 2.8-1.8 5.2-4.6 4.4-1.6 2.4-5 3.2-7 1.2-2 2-5.4 1.2-7-1.2-2.8.8-4.8-1.6-4.6-4.4-2.6-.8-4-4-2.4-6.4-1.8-1.6-1.2-5 .6-7 1.4-2.6 4.6-3.2 6.2-1.4C13.4 3.6 15 2 17 2z'/%3E%3C/svg%3E");
+}
+
 .hitsplat span {
   font-family: "RuneScape Bold 12", sans-serif;
   font-size: 15px;
@@ -3239,6 +3243,61 @@
     radial-gradient(ellipse 22% 14% at 50% 78%, rgba(255, 80, 16, 0.4), transparent 70%),
     radial-gradient(ellipse 70% 62% at 50% 48%, #5a2414 0%, #2a100c 46%, #120604 84%);
 }
+
+.pit.is-webcave,
+.pit.is-chasm,
+.pit.is-delve,
+.pit.is-fortis { box-shadow: inset 0 0 0 6px #2a241c; }
+.pit.is-webcave .colosseum, .pit.is-webcave .pit-post,
+.pit.is-chasm .colosseum, .pit.is-chasm .pit-post,
+.pit.is-delve .colosseum, .pit.is-delve .pit-post,
+.pit.is-fortis .pit-post { display: none; }
+.pit.is-webcave .pit-stage,
+.pit.is-chasm .pit-stage,
+.pit.is-delve .pit-stage,
+.pit.is-fortis .pit-stage { background-size: 100% 100%; }
+.pit.is-webcave { box-shadow: inset 0 0 0 6px #2a3020; }
+.pit.is-webcave .pit-stage {
+  background-color: #0c100a;
+  background-image:
+    radial-gradient(ellipse 20% 14% at 18% 22%, rgba(226, 232, 240, 0.12), transparent 70%),
+    radial-gradient(ellipse 18% 12% at 82% 70%, rgba(226, 232, 240, 0.1), transparent 70%),
+    radial-gradient(ellipse 14% 10% at 64% 30%, rgba(132, 204, 22, 0.22), transparent 70%),
+    radial-gradient(ellipse 70% 62% at 50% 50%, #3a4230 0%, #1e2418 48%, #0c100a 84%);
+}
+.pit.is-chasm { box-shadow: inset 0 0 0 6px #4a1430; }
+.pit.is-chasm .pit-stage {
+  background-color: #10040c;
+  background-image:
+    radial-gradient(ellipse 18% 12% at 26% 70%, rgba(249, 115, 22, 0.35), transparent 70%),
+    radial-gradient(ellipse 18% 12% at 74% 32%, rgba(147, 51, 234, 0.32), transparent 70%),
+    radial-gradient(ellipse 70% 62% at 50% 48%, #4a1c2c 0%, #26101a 46%, #10040c 84%);
+}
+.pit.is-delve { box-shadow: inset 0 0 0 6px #1e1a16; }
+.pit.is-delve .pit-stage {
+  background-color: #060504;
+  background-image:
+    radial-gradient(ellipse 16% 10% at 30% 66%, rgba(163, 230, 53, 0.16), transparent 70%),
+    radial-gradient(ellipse 70% 62% at 50% 50%, #3a3228 0%, #1c1814 46%, #060504 84%);
+}
+.pit.is-fortis { box-shadow: inset 0 0 0 6px #8a6a2c; }
+.pit.is-fortis .pit-stage {
+  background-color: #6a4e22;
+  background-image:
+    radial-gradient(ellipse 22% 14% at 50% 50%, rgba(255, 220, 120, 0.3), transparent 70%),
+    radial-gradient(ellipse 70% 62% at 50% 50%, #f0d290 0%, #d4ac5c 48%, #8a6a32 84%);
+}
+
+.actor.is-araxxor .sprite-wrap { width: 200px; height: 122px; }
+.actor.is-yama .sprite-wrap { width: 180px; height: 164px; }
+.actor.is-doom .sprite-wrap { width: 180px; height: 128px; }
+.actor.is-sol .sprite-wrap { width: 112px; height: 162px; }
+.actor.is-araxxor .boss-sprite,
+.actor.is-yama .boss-sprite,
+.actor.is-doom .boss-sprite,
+.actor.is-sol .boss-sprite { image-rendering: auto; }
+.actor.is-yama.is-burrowed .boss-sprite,
+.actor.is-doom.is-burrowed .boss-sprite { opacity: 0; animation: none; }
 
 .actor.is-chicken .sprite-wrap { width: 92px; height: 86px; }
 .actor.is-chicken .boss-sprite { image-rendering: auto; }

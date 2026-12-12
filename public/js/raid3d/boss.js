@@ -38,6 +38,10 @@ const BOSS = {
   nex: { h: 3.8, mouth: [-0.12, 0.7] },
   whisperer: { h: 4.6, mouth: [-0.08, 0.78] },
   zuk: { h: 4.4, mouth: [-0.15, 0.62] },
+  araxxor: { h: 3.0, mouth: [-0.4, 0.4] },
+  yama: { h: 4.6, mouth: [-0.12, 0.72] },
+  doom: { h: 3.4, mouth: [-0.2, 0.6] },
+  sol: { h: 4.0, mouth: [-0.2, 0.8] },
 };
 // Minions are sized by their art, since a growthling fights under the rat's name.
 const MINION = { 'Giant_rat.png': 0.9, 'Growthling.png': 1.15, 'Cow.png': 1.4, 'Venenatis_spiderling.png': 0.8, 'Greater_demon.png': 1.7, 'Abyssal_orphan.png': 1.2, 'Tangleroot.png': 1.2, 'Pet_kraken.png': 1.3, "Pet_kree'arra.png": 1.5, 'Nexling.png': 1.2, 'Wisp.png': 1.1, 'Jal-nib-rek.png': 0.85 };
