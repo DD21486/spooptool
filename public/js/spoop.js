@@ -2298,11 +2298,13 @@
       const cost = crateOff ? Math.max(1, Math.round(crate.cost * (1 - crateOff / 100))) : crate.cost;
       const afford = spoop.gold >= cost;
       const tint = crate.tint || TIER_COLORS[crate.tier] || '#94a3b8';
-      return '<button type="button" data-crate="' + escapeHtml(crate.id) + '" class="crate-btn flex items-center gap-2 text-left rounded-lg border border-slate-700 bg-slate-900/80 px-3 py-2' + (afford ? '' : ' opacity-45') + '" style="border-left:3px solid ' + tint + '">' +
-        crateIcon(tint) +
-        '<span class="min-w-0">' +
-          '<span class="block text-sm text-slate-100">' + escapeHtml(crate.name) + '</span>' +
-          '<span class="block text-xs text-amber-200/90">' + priceLabel(cost) + ' gold' + (crateOff ? ' <span class="text-emerald-300">−' + crateOff + '%</span>' : '') + '</span>' +
+      return '<button type="button" data-crate="' + escapeHtml(crate.id) + '" class="crate-btn' + (afford ? '' : ' is-poor') + '" style="border-left:3px solid ' + tint + '">' +
+        '<span class="crate-btn-inner">' +
+          crateIcon(tint) +
+          '<span class="crate-btn-copy">' +
+            '<span class="crate-btn-name">' + escapeHtml(crate.name) + '</span>' +
+            '<span class="crate-btn-price">' + priceLabel(cost) + ' gold' + (crateOff ? ' <span class="crate-off">−' + crateOff + '%</span>' : '') + '</span>' +
+          '</span>' +
         '</span>' +
       '</button>';
     };
@@ -2312,13 +2314,13 @@
     const lampCrates = (state.crates || []).filter((crate) => crate.lamps).map(crateButton).join('');
     const crates = metalCrates +
       (styleCrates
-        ? '<h3 class="text-sm text-slate-300 col-span-2 sm:col-span-4 mt-2">Ranging and mage</h3>' + styleCrates
+        ? '<h3 class="crate-shop-head">Ranging and mage</h3>' + styleCrates
         : '') +
       (companionCrates
-        ? '<h3 class="text-sm text-slate-300 col-span-2 sm:col-span-4 mt-2">Companions</h3>' + companionCrates
+        ? '<h3 class="crate-shop-head">Companions</h3>' + companionCrates
         : '') +
       (lampCrates
-        ? '<h3 class="text-sm text-slate-300 col-span-2 sm:col-span-4 mt-2">XP lamps</h3>' + lampCrates
+        ? '<h3 class="crate-shop-head">XP lamps</h3>' + lampCrates
         : '');
 
     const build = spoop.build === 'ranged' || spoop.build === 'magic' ? spoop.build : 'melee';
@@ -2357,7 +2359,7 @@
         '<p class="spoop-panel-lead">Saving for ' + escapeHtml(goal.name) + ' (' + priceLabel(goal.cost) + ')</p>' +
       '</div>' +
       '<div class="flex items-center gap-2 mb-3">' + bar(goal.progress) + '</div>' +
-      '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">' + crates + '</div>';
+      '<div class="crate-shop">' + crates + '</div>';
 
     root.innerHTML =
       duelBarHtml(state, spoop) +

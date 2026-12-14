@@ -1,5 +1,19 @@
 /* Spoops section. A quieter, sharper surface than the rest of SpoopTool. */
 
+html {
+  color-scheme: dark;
+}
+
+/* iOS paints native white fields and pills unless appearance is stripped.
+   Flex on a <button> is also ignored there, so inner wrappers do the layout. */
+.spoop-shell button,
+.spoop-shell input,
+.spoop-shell select,
+.spoop-shell textarea {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
 .spoop-shell {
   background:
     radial-gradient(900px 420px at 70% -10%, rgba(125, 211, 192, 0.07), transparent 60%),
@@ -372,6 +386,14 @@ body[data-page="list"] #spoop-root {
   background: #111827;
   color: #fde68a;
   font-size: 14px;
+}
+
+.duel-form select,
+.spoop-bank-sort select {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path fill='%23e6d3a4' d='M1.2 1.2 6 6l4.8-4.8' stroke='%23e6d3a4' stroke-width='1.2' fill='none'/></svg>");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  padding-right: 26px;
 }
 
 .duel-form select { max-width: 16rem; color: #f8fafc; }
@@ -1828,6 +1850,70 @@ body[data-page="detail"] .spoop-log-list li {
   border-top-color: #3a2c1c;
 }
 
+.crate-shop {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (min-width: 640px) {
+  .crate-shop { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+.crate-shop-head {
+  grid-column: 1 / -1;
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: #e6d3a4;
+}
+
+.crate-btn {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 8px 12px;
+  text-align: left;
+  cursor: pointer;
+  color: #fff6df;
+  border: 1px solid #5c4630;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #3c2e1e, #24180f);
+  box-shadow: inset 0 1px 0 rgba(255, 214, 150, 0.16);
+}
+
+.crate-btn.is-poor { opacity: 0.45; }
+
+.crate-btn-inner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.crate-btn-copy {
+  display: block;
+  min-width: 0;
+}
+
+.crate-btn-name,
+.crate-btn-price {
+  display: block;
+}
+
+.crate-btn-name {
+  color: #fff6df;
+  font-size: 14px;
+  line-height: 1.25;
+}
+
+.crate-btn-price {
+  color: #f0d878;
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+.crate-off { color: #6ee7b7; }
+
 .crate-icon {
   flex: none;
   width: 26px;
@@ -2135,10 +2221,10 @@ body[data-page="detail"] .build-tab.is-on.is-magic:hover {
 
 .spoop-bank-sort select {
   color: #e2e8f0;
-  background: #14100c;
+  background-color: #14100c;
   border: 1px solid #5c4630;
   border-radius: 4px;
-  padding: 2px 8px;
+  padding: 2px 26px 2px 8px;
   font-size: 12px;
 }
 
