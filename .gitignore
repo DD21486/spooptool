@@ -1,6 +1,7 @@
 .env
 node_modules
 data/spoop-state.json
+data/spoop-touch.json
 .vercel
 *.log
 .DS_Store

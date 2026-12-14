@@ -1,11 +1,12 @@
 const { load, save, keepReminderMarks, peekArenaCard, saveArenaCard, peekDuelFlags, peekDuelState, loadReplays, attachReplays } = require('../lib/spoop/store');
-const { advance, openCrate, openHeldCrate, openMegaChest, useLamp, sellBankItem, sellJackpot, listAuctionItem, buyAuctionItem, cancelAuctionItem, equipBankItem, unequipItem, applyWearRules, setCombatBuild, setTrainingFocus, setAutoSell, setEquipMode, issueDuel, cancelDuel, declineDuel, acceptDuel, presentWorld, presentDuelWatch, nextEventAfter, hungerNightBetween, STARTER_NAME, createWorld, hashString, mulberry32, arenaSnapshot, noteOddsHour, testArena, testRaid, testRaidNight, learnTreeNode, saveSkillTree, resetSkillTree, setTreePreviewLive } = require('../lib/spoop/engine');
+const { advance, openCrate, openHeldCrate, openMegaChest, useLamps, sellBankItem, sellJackpot, listAuctionItem, buyAuctionItem, cancelAuctionItem, equipBankItem, unequipItem, applyWearRules, setCombatBuild, setTrainingFocus, setAutoSell, setEquipMode, issueDuel, cancelDuel, declineDuel, acceptDuel, presentWorld, presentDuelWatch, nextEventAfter, hungerNightBetween, STARTER_NAME, createWorld, hashString, mulberry32, arenaSnapshot, noteOddsHour, testArena, testRaid, testRaidNight, learnTreeNode, saveSkillTree, resetSkillTree, setTreePreviewLive } = require('../lib/spoop/engine');
 const { publishEvents, publishArena, publishPk, takeDiscordQueue, deliverDiscord } = require('../lib/spoop/publish');
 const { sendDueArenaReminders } = require('../lib/spoop/arena-reminders');
 const { syncPk } = require('../lib/spoop/pk-settle');
 const { postDuelChallenge } = require('../lib/spoop/discord');
 const { worldHeld } = require('../lib/spoop/hold');
 const { sendIfFrozen } = require('../lib/spoop/outage');
+const { noteTouch, loadProfile, touchDetail, secretOk } = require('../lib/spoop/touch');
 
 // GitHub delivers the 5-minute schedule only a few times a day. A hole that
 // size is still the spoops' day, so play it and post it. A multi-day outage
@@ -190,6 +191,9 @@ async function handlePost(req) {
   const debug = debugAllowed(req);
   const spoop = spoopOf(state, body.name || STARTER_NAME);
   if (!spoop) return { status: 404, payload: { error: 'No spoop by that name' } };
+  if (action && action !== 'debug') {
+    await noteTouch(req, { spoop: spoop.name, action, detail: touchDetail(body) });
+  }
   const wearNotes = applyWearRules(spoop, new Date(state.clock));
   if (wearNotes.length) await save(state, expected);
 
@@ -261,7 +265,10 @@ async function handlePost(req) {
 
   if (action === 'use-lamp') {
     const now = new Date(state.clock);
-    const result = useLamp(spoop, String(body.lamp || ''), String(body.skill || ''), now);
+    const uses = Array.isArray(body.lamps) && body.lamps.length
+      ? body.lamps
+      : [{ lamp: body.lamp, skill: body.skill, count: body.count }];
+    const result = useLamps(spoop, uses, now);
     if (!result.ok) return { status: 400, payload: { error: result.error } };
     const saved = await save(state, state.clock);
     if (!saved) return { status: 409, payload: { error: 'The world moved. Try again.' } };
@@ -272,10 +279,14 @@ async function handlePost(req) {
       kind: 'lamp',
       icon: result.icon,
       stats: result.stats,
+      count: result.count,
     }], state)) {
       await save(state, state.clock);
     }
-    return { status: 200, payload: presentWorld(state, debug, [result.text]) };
+    const payload = presentWorld(state, debug, result.texts || [result.text]);
+    if (result.summary) payload.lampSummary = result.summary;
+    if (result.warning) payload.warning = result.warning;
+    return { status: 200, payload };
   }
 
   if (action === 'build') {
@@ -571,17 +582,48 @@ async function handleDuel(req, res) {
   }
 }
 
+function spoopNamed(payload, name) {
+  const wanted = String(name || '').trim().toLowerCase();
+  if (!wanted || !payload || !Array.isArray(payload.spoops)) return '';
+  const found = payload.spoops.find((spoop) =>
+    String(spoop.name || '').toLowerCase() === wanted ||
+    String(spoop.owner || '').toLowerCase() === wanted
+  );
+  return found ? found.name : '';
+}
+
+// Private read of the address notes. A wrong or missing secret looks like a missing path.
+async function handleTrace(req, res) {
+  if (req.method !== 'GET') return res.status(404).json({ error: 'Not found' });
+  const secret = String(process.env.SPOOP_TRACE_SECRET || process.env.CRON_SECRET || '');
+  const auth = String(req.headers.authorization || '');
+  const bearer = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+  const querySecret = req.query && req.query.secret;
+  const got = bearer || (Array.isArray(querySecret) ? querySecret[0] : querySecret) || '';
+  if (!secretOk(got, secret)) return res.status(404).json({ error: 'Not found' });
+  res.setHeader('Cache-Control', 'private, no-store');
+  try {
+    return res.status(200).json(await loadProfile());
+  } catch (err) {
+    console.error('spoop trace', err && err.message ? err.message : err);
+    return res.status(500).json({ error: 'Could not read the notes' });
+  }
+}
+
 async function handler(req, res) {
   cors(res);
   if (req.method === 'OPTIONS') return res.status(204).end();
   if ((req.query.path || '') === 'arena') return handleArena(req, res);
   if ((req.query.path || '') === 'duel') return handleDuel(req, res);
+  if ((req.query.path || '') === 'trace') return handleTrace(req, res);
   try {
     if (req.method === 'GET' && (req.query.icon === '1' || req.query.icon === 'true')) {
       return proxySprite(req, res);
     }
     if (req.method === 'GET') {
       const payload = await locked(() => syncWorld(debugAllowed(req)));
+      const looked = spoopNamed(payload, req.query.name);
+      if (looked) await noteTouch(req, { spoop: looked, action: 'look', detail: '' });
       return res.status(200).json(payload);
     }
     if (req.method === 'POST') {

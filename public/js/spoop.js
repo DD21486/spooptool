@@ -3433,10 +3433,89 @@
   }
 
   let usingLamp = false;
+  // Rubs a few seconds apart share one save and one Discord post.
+  const LAMP_BURST_MS = 2500;
+  const LAMP_BURST_MAX = 40;
+  let lampBurst = null;
+
+  function lampBurstCount() {
+    return lampBurst ? lampBurst.items.reduce((sum, row) => sum + row.count, 0) : 0;
+  }
+
+  function takeLocalLamps(name, lampId, n) {
+    if (!lastState) return;
+    const spoop = findSpoop(lastState.spoops, name);
+    const row = spoop && (spoop.lamps || []).find((lamp) => lamp.id === lampId);
+    if (!row) return;
+    row.count -= n;
+    if (row.count <= 0) spoop.lamps = spoop.lamps.filter((lamp) => lamp !== row);
+    render(lastState);
+  }
+
+  function queueLampRub(name, lampId, skill, count) {
+    const n = Math.max(1, Math.min(LAMP_BURST_MAX, Math.floor(Number(count) || 1)));
+    if (lampBurst && lampBurst.name !== name) flushLampBurst();
+    if (!lampBurst) lampBurst = { name, items: [], timer: 0 };
+    const room = LAMP_BURST_MAX - lampBurstCount();
+    if (room < 1) {
+      flushLampBurst();
+      lampBurst = { name, items: [], timer: 0 };
+    }
+    const take = Math.min(n, LAMP_BURST_MAX - lampBurstCount());
+    if (take < 1) return;
+    const last = lampBurst.items[lampBurst.items.length - 1];
+    if (last && last.lamp === lampId && last.skill === skill) last.count += take;
+    else lampBurst.items.push({ lamp: lampId, skill, count: take });
+    takeLocalLamps(name, lampId, take);
+    clearTimeout(lampBurst.timer);
+    lampBurst.timer = setTimeout(flushLampBurst, LAMP_BURST_MS);
+  }
+
+  async function flushLampBurst() {
+    const burst = lampBurst;
+    if (!burst || !burst.items.length || burst.sending) return;
+    clearTimeout(burst.timer);
+    lampBurst = null;
+    burst.sending = true;
+    usingLamp = true;
+    try {
+      const data = await api('/api/spoops', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'use-lamp', name: burst.name, lamps: burst.items }),
+      });
+      render(data);
+      const n = (data.happened || []).length;
+      const detail = data.lampSummary || String((data.happened || [])[0] || '').replace(/^.+?\s—\s/, '');
+      askConfirm({
+        title: n > 1 ? n + ' lamps rubbed' : 'Lamp used',
+        detail: escapeHtml(detail) + (data.warning ? '<br>' + escapeHtml(data.warning) : ''),
+      });
+    } catch (err) {
+      window.alert(err.message);
+      try { render(await api('/api/spoops')); } catch (_) {}
+    } finally {
+      usingLamp = false;
+    }
+  }
+
+  window.addEventListener('pagehide', () => {
+    const burst = lampBurst;
+    if (!burst || !burst.items.length || burst.sending) return;
+    clearTimeout(burst.timer);
+    lampBurst = null;
+    fetch('/api/spoops', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'use-lamp', name: burst.name, lamps: burst.items }),
+      keepalive: true,
+    }).catch(() => {});
+  });
 
   function pickLampSkill(name, lamp, spoop) {
     if (usingLamp) return;
     const xp = Number(lamp.xp).toLocaleString();
+    const held = Math.max(1, Math.floor(Number(lamp.count) || 1));
     const skills = (spoop.skills || []).map((s) => {
       const maxed = s.toNext === 0;
       return '<button type="button" class="lamp-skill" data-skill="' + escapeHtml(s.id) + '"' + (maxed ? ' disabled' : '') + '>' +
@@ -3445,21 +3524,38 @@
         '<span class="tabular-nums text-slate-400">' + (maxed ? 'Maxed' : 'Lvl ' + s.level) + '</span>' +
       '</button>';
     }).join('');
+    const counter = held > 1
+      ? '<div class="mt-3 flex items-center gap-2 text-sm">' +
+          '<span class="text-slate-400 mr-auto">How many</span>' +
+          '<button type="button" data-less class="px-2 py-1 rounded-lg bg-slate-700 text-slate-100">−</button>' +
+          '<span data-n class="tabular-nums w-8 text-center text-slate-100">1</span>' +
+          '<button type="button" data-more class="px-2 py-1 rounded-lg bg-slate-700 text-slate-100">+</button>' +
+          '<button type="button" data-all class="px-2 py-1 rounded-lg bg-slate-700 text-amber-200">All ' + Math.min(held, LAMP_BURST_MAX) + '</button>' +
+        '</div>'
+      : '';
     const overlay = document.createElement('div');
     overlay.className = 'roll-overlay';
     overlay.innerHTML =
       '<div class="roll-modal lamp-modal" role="dialog" aria-modal="true" aria-labelledby="lamp-title">' +
-        '<h2 id="lamp-title" class="text-lg text-slate-100">' + escapeHtml(lamp.name) + '</h2>' +
-        '<p class="mt-1 text-sm text-slate-300">Pick a skill for <span class="text-amber-200 tabular-nums">' + xp + ' XP</span>. The lamp is used up.</p>' +
+        '<h2 id="lamp-title" class="text-lg text-slate-100">' + escapeHtml(lamp.name) + (held > 1 ? ' × ' + held : '') + '</h2>' +
+        '<p class="mt-1 text-sm text-slate-300">Pick a skill for <span class="text-amber-200 tabular-nums">' + xp + ' XP</span> each. ' +
+          (held > 1 ? 'Rub several at once, or keep going and they post together.' : 'The lamp is used up.') + '</p>' +
         '<div class="lamp-skills mt-3" role="radiogroup">' + skills + '</div>' +
+        counter +
         '<div class="mt-4 flex justify-end gap-2">' +
           '<button type="button" data-cancel class="px-3 py-1.5 rounded-lg bg-slate-600 hover:bg-slate-500 text-sm">Cancel</button>' +
           '<button type="button" data-use disabled class="px-3 py-1.5 rounded-lg bg-amber-400 text-slate-900 font-semibold text-sm disabled:opacity-40">Use lamp</button>' +
         '</div>' +
       '</div>';
     let chosen = null;
+    let howMany = 1;
     let done = false;
     const useBtn = overlay.querySelector('[data-use]');
+    const countEl = overlay.querySelector('[data-n]');
+    const paintCount = () => {
+      if (countEl) countEl.textContent = String(howMany);
+      useBtn.textContent = howMany > 1 ? 'Rub ' + howMany : 'Use lamp';
+    };
     const finish = () => {
       if (done) return;
       done = true;
@@ -3469,8 +3565,23 @@
     const onKey = (ev) => {
       if (ev.key === 'Escape') finish();
     };
-    overlay.addEventListener('click', async (ev) => {
+    overlay.addEventListener('click', (ev) => {
       if (ev.target === overlay || ev.target.closest('[data-cancel]')) return finish();
+      if (ev.target.closest('[data-less]')) {
+        howMany = Math.max(1, howMany - 1);
+        paintCount();
+        return;
+      }
+      if (ev.target.closest('[data-more]')) {
+        howMany = Math.min(held, LAMP_BURST_MAX, howMany + 1);
+        paintCount();
+        return;
+      }
+      if (ev.target.closest('[data-all]')) {
+        howMany = Math.min(held, LAMP_BURST_MAX);
+        paintCount();
+        return;
+      }
       const pick = ev.target.closest('[data-skill]');
       if (pick && !pick.disabled) {
         chosen = pick.getAttribute('data-skill');
@@ -3479,24 +3590,10 @@
         return;
       }
       if (!ev.target.closest('[data-use]') || !chosen || usingLamp) return;
-      usingLamp = true;
-      useBtn.disabled = true;
-      try {
-        const data = await api('/api/spoops', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'use-lamp', name, lamp: lamp.id, skill: chosen }),
-        });
-        finish();
-        render(data);
-        const line = String((data.happened || [])[0] || '').replace(/^.+?\s—\s/, '');
-        askConfirm({ title: lamp.name + ' used', detail: escapeHtml(line) });
-      } catch (err) {
-        useBtn.disabled = false;
-        window.alert(err.message);
-      } finally {
-        usingLamp = false;
-      }
+      const skill = chosen;
+      const count = howMany;
+      finish();
+      queueLampRub(name, lamp.id, skill, count);
     });
     document.addEventListener('keydown', onKey);
     document.body.appendChild(overlay);
@@ -4560,6 +4657,12 @@
 
   let bootSeq = 0;
 
+  function worldUrl() {
+    if (document.body.getAttribute('data-page') !== 'detail') return '/api/spoops';
+    const name = new URLSearchParams(window.location.search).get('name') || 'SpoopSpooply';
+    return '/api/spoops?name=' + encodeURIComponent(name);
+  }
+
   async function boot() {
     const root = document.getElementById('spoop-root');
     if (!root) return;
@@ -4567,7 +4670,7 @@
     const keep = lastState && root.querySelector('.gielinor, h1');
     if (!keep) root.innerHTML = '<p class="text-slate-500">Loading spoop…</p>';
     try {
-      const data = await api('/api/spoops');
+      const data = await api(worldUrl());
       if (seq !== bootSeq) return;
       render(data);
     } catch (err) {

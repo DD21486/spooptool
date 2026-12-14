@@ -1,0 +1,15 @@
+---
+description: Look up which address plays which spoop when the user asks who is who, whose IP, or who acted
+alwaysApply: true
+---
+
+# Spoop address notes
+
+When the user asks who plays a spoop, whose address an IP is, who is who, or who sold, listed, or acted:
+
+1. Run `node scripts/spoop-who.js` from the repo root. To narrow it, pass a spoop name or address fragment: `node scripts/spoop-who.js "Name"`.
+2. Answer in a few plain sentences from that output. Give the usual address for each spoop they asked about, and name a different address when a sale or listing came from one.
+3. If the script prints `No notes yet`, say so. Notes start after this build is deployed and someone opens a spoop page or takes an action.
+4. Do not build a page or other UI for this. Do not print the database URL or secrets.
+
+The usual address is the one with the most notes on that spoop. Notes are visits plus actions, kept 30 days. Same home Wi-Fi shares one address. A phone network can change addresses.
