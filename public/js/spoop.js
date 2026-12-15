@@ -2308,10 +2308,11 @@
         '</span>' +
       '</button>';
     };
-    const metalCrates = (state.crates || []).filter((crate) => !crate.style && !crate.lamps && !crate.companions).map(crateButton).join('');
+    const metalCrates = (state.crates || []).filter((crate) => !crate.style && !crate.lamps && !crate.companions && !crate.resets).map(crateButton).join('');
     const styleCrates = (state.crates || []).filter((crate) => crate.style).map(crateButton).join('');
     const companionCrates = (state.crates || []).filter((crate) => crate.companions).map(crateButton).join('');
     const lampCrates = (state.crates || []).filter((crate) => crate.lamps).map(crateButton).join('');
+    const resetCrates = (state.crates || []).filter((crate) => crate.resets).map(crateButton).join('');
     const crates = metalCrates +
       (styleCrates
         ? '<h3 class="crate-shop-head">Ranging and mage</h3>' + styleCrates
@@ -2321,6 +2322,9 @@
         : '') +
       (lampCrates
         ? '<h3 class="crate-shop-head">XP lamps</h3>' + lampCrates
+        : '') +
+      (resetCrates
+        ? '<h3 class="crate-shop-head">Resets</h3>' + resetCrates
         : '');
 
     const build = spoop.build === 'ranged' || spoop.build === 'magic' ? spoop.build : 'melee';
@@ -2500,7 +2504,7 @@
     });
     root.querySelectorAll('[data-crate]').forEach((btn) => {
       const crateId = btn.getAttribute('data-crate');
-      btn.addEventListener('click', () => buyCrate(spoopKey(spoop), crateId, spoop.gold));
+      btn.addEventListener('click', () => buyCrate(spoopKey(spoop), crateId, spoop.gold, spoop.crateDiscount));
       btn.addEventListener('contextmenu', (ev) => {
         ev.preventDefault();
         const crate = (state.crates || []).find((row) => row.id === crateId);
@@ -4068,20 +4072,25 @@
   let buyingCrate = false;
   let askingCrate = false;
 
-  async function buyCrate(name, crateId, purse) {
+  async function buyCrate(name, crateId, purse, crateDiscount) {
     const crate = (lastState && lastState.crates || []).find((c) => c.id === crateId);
     if (!crate || askingCrate || buyingCrate) return;
-    const afford = purse >= crate.cost;
-    const cost = Number(crate.cost || 0).toLocaleString();
+    const crateOff = Math.min(50, Number(crateDiscount) || 0);
+    const price = crateOff ? Math.max(1, Math.round(crate.cost * (1 - crateOff / 100))) : crate.cost;
+    const afford = purse >= price;
+    const cost = Number(price || 0).toLocaleString();
+    const isReset = !!crate.resets;
     askingCrate = true;
     let yes = false;
     try {
       yes = await askConfirm({
-        title: 'Open ' + crate.name + '?',
+        title: (isReset ? 'Buy ' : 'Open ') + crate.name + '?',
         detail: afford
-          ? 'This spends <span class="text-amber-200 tabular-nums">' + cost + ' gold</span>.'
+          ? (isReset
+            ? 'This spends <span class="text-amber-200 tabular-nums">' + cost + ' gold</span> for <strong>one skill tree reset</strong>. Use it from the skill tree panel.'
+            : 'This spends <span class="text-amber-200 tabular-nums">' + cost + ' gold</span>.')
           : 'This costs <span class="text-amber-200 tabular-nums">' + cost + ' gold</span>. You have ' + Number(purse || 0).toLocaleString() + '.',
-        yes: afford ? 'Open' : null,
+        yes: afford ? (isReset ? 'Buy' : 'Open') : null,
       });
     } finally {
       askingCrate = false;
