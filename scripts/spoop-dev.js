@@ -113,6 +113,12 @@ function handlePost(body) {
   } else if (body.action === 'equipmode') {
     e.setEquipMode(spoop, body.mode === 'manual' ? 'manual' : 'auto');
     result = { ok: true, text: '' };
+  } else if (body.action === 'autosell') {
+    e.setAutoSell(spoop, body.on === true || body.on === 'true' || body.on === 1 || body.on === '1');
+    result = { ok: true, text: '' };
+  } else if (body.action === 'autocrate') {
+    e.setAutoCrate(spoop, body.on === true || body.on === 'true' || body.on === 1 || body.on === '1');
+    result = { ok: true, text: '' };
   } else if (body.action === 'debug') {
     if (body.op === 'reset') {
       state = JSON.parse(seeded);

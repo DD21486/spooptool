@@ -2502,6 +2502,13 @@
         spoop.autoSell !== false
       ));
     });
+    root.querySelectorAll('[data-autocrate]').forEach((btn) => {
+      btn.addEventListener('click', () => chooseAutoCrate(
+        spoopKey(spoop),
+        btn.getAttribute('data-autocrate') === '1',
+        spoop.autoCrate === true
+      ));
+    });
     root.querySelectorAll('[data-crate]').forEach((btn) => {
       const crateId = btn.getAttribute('data-crate');
       btn.addEventListener('click', () => buyCrate(spoopKey(spoop), crateId, spoop.gold, spoop.crateDiscount));
@@ -2842,6 +2849,11 @@
     const sellTabs =
       '<button type="button" class="sell-tab' + (sellOn ? ' is-on' : '') + '" data-autosell="1" role="tab" aria-selected="' + sellOn + '">On</button>' +
       '<button type="button" class="sell-tab' + (sellOn ? '' : ' is-on') + '" data-autosell="0" role="tab" aria-selected="' + !sellOn + '">Off</button>';
+    const crateOn = spoop.autoCrate === true;
+    const crateNote = crateOnText(crateOn);
+    const crateTabs =
+      '<button type="button" class="sell-tab' + (crateOn ? ' is-on' : '') + '" data-autocrate="1" role="tab" aria-selected="' + crateOn + '">On</button>' +
+      '<button type="button" class="sell-tab' + (crateOn ? '' : ' is-on') + '" data-autocrate="0" role="tab" aria-selected="' + !crateOn + '">Off</button>';
     return '<section class="spoop-controls mt-4 rounded-xl border border-slate-700 bg-slate-800/60 p-4">' +
       '<h3>Spoop Controls</h3>' +
       '<div class="control-row">' +
@@ -2861,6 +2873,11 @@
           '<p class="control-note" data-control="sell">' + sellNote + '</p>' +
           '<div class="sell-tabs" role="tablist" aria-label="Auto-sell spare gear">' + sellTabs + '</div>' +
         '</div>' +
+        '<div class="control-block">' +
+          '<h4>Auto-crate</h4>' +
+          '<p class="control-note" data-control="crate">' + crateNote + '</p>' +
+          '<div class="sell-tabs" role="tablist" aria-label="Auto-buy crates">' + crateTabs + '</div>' +
+        '</div>' +
         duelFormHtml(spoop, state || { spoops: [] }) +
       '</div>' +
     '</section>';
@@ -2870,6 +2887,7 @@
   let settingBuild = false;
   let settingFocus = false;
   let settingSell = false;
+  let settingCrate = false;
   let settingEquip = false;
   let settingDuel = false;
   let wearing = false;
@@ -2911,6 +2929,12 @@
     return on
       ? 'On, spare gear that is no better than what they wear goes to the Grand Exchange. Uniques stay, and so does the best upgrade in each slot. Click a bank item or worn gear to sell it, or to equip and unequip.'
       : 'Off, they keep spare gear in the bank. A full bank still clears the cheapest leftovers. Click a bank item or worn gear to sell it, or to equip and unequip.';
+  }
+
+  function crateOnText(on) {
+    return on
+      ? 'On, they sometimes spend gold on a crate for their combat tier. You can still buy crates yourself.'
+      : 'Off, they keep their gold. Crates only open when you buy one.';
   }
 
   function restoreControls() {
@@ -3169,6 +3193,26 @@
       window.alert(err.message);
     } finally {
       settingSell = false;
+    }
+  }
+
+  async function chooseAutoCrate(name, on, current) {
+    if (settingCrate || on === current) return;
+    settingCrate = true;
+    markTabs('[data-autocrate]', 'data-autocrate', on ? '1' : '0');
+    setControlNote('crate', crateOnText(on));
+    try {
+      const data = await api('/api/spoops', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'autocrate', name, on }),
+      });
+      render(data);
+    } catch (err) {
+      restoreControls();
+      window.alert(err.message);
+    } finally {
+      settingCrate = false;
     }
   }
 

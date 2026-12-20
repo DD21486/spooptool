@@ -1,12 +1,12 @@
 const { load, save, keepReminderMarks, peekArenaCard, saveArenaCard, peekDuelFlags, peekDuelState, loadReplays, attachReplays } = require('../lib/spoop/store');
-const { advance, openCrate, openHeldCrate, openMegaChest, useLamps, sellBankItem, sellJackpot, listAuctionItem, buyAuctionItem, cancelAuctionItem, equipBankItem, unequipItem, applyWearRules, setCombatBuild, setTrainingFocus, setAutoSell, setEquipMode, issueDuel, cancelDuel, declineDuel, acceptDuel, presentWorld, presentDuelWatch, nextEventAfter, hungerNightBetween, STARTER_NAME, createWorld, hashString, mulberry32, arenaSnapshot, noteOddsHour, testArena, testRaid, testRaidNight, learnTreeNode, saveSkillTree, resetSkillTree, setTreePreviewLive } = require('../lib/spoop/engine');
+const { advance, openCrate, openHeldCrate, openMegaChest, useLamps, sellBankItem, sellJackpot, listAuctionItem, buyAuctionItem, cancelAuctionItem, equipBankItem, unequipItem, applyWearRules, setCombatBuild, setTrainingFocus, setAutoSell, setAutoCrate, setEquipMode, issueDuel, cancelDuel, declineDuel, acceptDuel, presentWorld, presentDuelWatch, nextEventAfter, hungerNightBetween, STARTER_NAME, createWorld, hashString, mulberry32, arenaSnapshot, noteOddsHour, testArena, testRaid, testRaidNight, learnTreeNode, saveSkillTree, resetSkillTree, setTreePreviewLive } = require('../lib/spoop/engine');
 const { publishEvents, publishArena, publishPk, takeDiscordQueue, deliverDiscord } = require('../lib/spoop/publish');
 const { sendDueArenaReminders } = require('../lib/spoop/arena-reminders');
 const { syncPk } = require('../lib/spoop/pk-settle');
 const { postDuelChallenge } = require('../lib/spoop/discord');
 const { worldHeld } = require('../lib/spoop/hold');
 const { sendIfFrozen } = require('../lib/spoop/outage');
-const { noteTouch, loadProfile, touchDetail, secretOk } = require('../lib/spoop/touch');
+const { noteTouch, noteCrateOpen, loadProfile, touchDetail, secretOk } = require('../lib/spoop/touch');
 
 // GitHub delivers the 5-minute schedule only a few times a day. A hole that
 // size is still the spoops' day, so play it and post it. A multi-day outage
@@ -202,6 +202,7 @@ async function handlePost(req) {
     const rng = mulberry32(hashString(`${spoop.name}|crate|${now.toISOString()}|${spoop.gold}|${body.crate}|${Math.random()}`));
     const result = openCrate(spoop, body.crate, now, rng);
     if (!result.ok) return { status: 400, payload: { error: result.error } };
+    await noteCrateOpen(req, { spoop: spoop.name, crateId: body.crate, source: 'buy' });
     const saved = await save(state, state.clock);
     if (saved && await publishEvents([{
       name: spoop.name,
@@ -224,6 +225,7 @@ async function handlePost(req) {
     const rng = mulberry32(hashString(`${spoop.name}|held|${now.toISOString()}|${crateId}|${spoop.heldCrates && spoop.heldCrates[crateId]}|${Math.random()}`));
     const result = openHeldCrate(spoop, crateId, now, rng);
     if (!result.ok) return { status: 400, payload: { error: result.error } };
+    await noteCrateOpen(req, { spoop: spoop.name, crateId, source: 'held' });
     const saved = await save(state, state.clock);
     if (!saved) return { status: 409, payload: { error: 'The world moved. Try again.' } };
     if (await publishEvents([{
@@ -333,6 +335,13 @@ async function handlePost(req) {
 
   if (action === 'autosell') {
     setAutoSell(spoop, body.on === true || body.on === 'true' || body.on === 1 || body.on === '1');
+    const saved = await save(state, state.clock);
+    if (!saved) return { status: 409, payload: { error: 'The world moved. Try again.' } };
+    return { status: 200, payload: presentWorld(state, debug) };
+  }
+
+  if (action === 'autocrate') {
+    setAutoCrate(spoop, body.on === true || body.on === 'true' || body.on === 1 || body.on === '1');
     const saved = await save(state, state.clock);
     if (!saved) return { status: 409, payload: { error: 'The world moved. Try again.' } };
     return { status: 200, payload: presentWorld(state, debug) };
