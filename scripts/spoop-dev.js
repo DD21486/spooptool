@@ -28,6 +28,7 @@ function baseWorld() {
   e.applyRosterNames(state);
   e.ensureRoster(state);
   e.ensureStarterGear(state);
+  e.grantGoldGift(state);
   state.useSim = true;
   return state;
 }
@@ -119,6 +120,10 @@ function handlePost(body) {
   } else if (body.action === 'autocrate') {
     e.setAutoCrate(spoop, body.on === true || body.on === 'true' || body.on === 1 || body.on === '1');
     result = { ok: true, text: '' };
+  } else if (body.action === 'open-held') {
+    const crateId = String(body.crate || '');
+    const rng = e.mulberry32(e.hashString(`${spoop.name}|held|${now.toISOString()}|${crateId}|${spoop.heldCrates && spoop.heldCrates[crateId]}|${Math.random()}`));
+    result = e.openHeldCrate(spoop, crateId, now, rng);
   } else if (body.action === 'debug') {
     if (body.op === 'reset') {
       state = JSON.parse(seeded);
@@ -137,7 +142,9 @@ function handlePost(body) {
     return { status: 400, payload: { error: 'That action is not in the local preview.' } };
   }
   if (!result || !result.ok) return { status: 400, payload: { error: (result && result.error) || 'Unknown action' } };
-  return { status: 200, payload: e.presentWorld(state, true, result.text ? [result.text] : []) };
+  const payload = e.presentWorld(state, true, result.text ? [result.text] : []);
+  if (result.roll) payload.roll = result.roll;
+  return { status: 200, payload };
 }
 
 async function proxyIcon(id, res) {

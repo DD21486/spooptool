@@ -2146,7 +2146,7 @@
         (held.count > 1 ? '<span class="mega-count">' + held.count + '</span>' : '') +
         '<div class="spoop-tips"><div class="spoop-tip" role="tooltip">' +
           '<p class="spoop-tip-mega">' + escapeHtml(held.name) + (held.count > 1 ? ' × ' + held.count : '') + '</p>' +
-          '<p class="text-slate-300 mt-1">A Thanksgiving gift. Click to open.</p>' +
+          '<p class="text-slate-300 mt-1">' + (held.id === 'christmas-2026' ? 'A Christmas gift. Click to open.' : 'A gift. Click to open.') + '</p>' +
         '</div></div>' +
       '</div>';
     }).join('');
@@ -2308,7 +2308,7 @@
         '</span>' +
       '</button>';
     };
-    const metalCrates = (state.crates || []).filter((crate) => !crate.style && !crate.lamps && !crate.companions && !crate.resets).map(crateButton).join('');
+    const metalCrates = (state.crates || []).filter((crate) => !crate.style && !crate.lamps && !crate.companions && !crate.resets && !crate.gift).map(crateButton).join('');
     const styleCrates = (state.crates || []).filter((crate) => crate.style).map(crateButton).join('');
     const companionCrates = (state.crates || []).filter((crate) => crate.companions).map(crateButton).join('');
     const lampCrates = (state.crates || []).filter((crate) => crate.lamps).map(crateButton).join('');
