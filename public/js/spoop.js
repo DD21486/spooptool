@@ -2273,7 +2273,7 @@
         '<div class="skill-tip" role="tooltip">' + tip + '</div>' +
       '</div>';
     }).join('');
-    const statsHtml = renderCombatStats(spoop.combatStats);
+    const statsHtml = renderCombatStats(spoop.combatStats, spoop.attackStyle);
     const gate = spoop.gearGate || { progress: 0, nextName: null, nextCombat: null };
     const gateLabel = gate.idle
       ? gate.place + ' · ' + gate.lootName + ' drops · ' + gate.hoursLeft + (gate.hoursLeft === 1 ? ' hour left' : ' hours left')
@@ -2469,6 +2469,13 @@
     window.__spoopHero = { container: portraitEl, spoop };
     if (window.SpoopPortrait) window.SpoopPortrait.show(portraitEl, spoop);
     closeGearMenu();
+    root.querySelectorAll('[data-attackstyle]').forEach((btn) => {
+      btn.addEventListener('click', () => chooseAttackStyle(
+        spoopKey(spoop),
+        btn.getAttribute('data-attackstyle'),
+        spoop.attackStyle || ''
+      ));
+    });
     root.querySelectorAll('[data-equipmode]').forEach((btn) => {
       btn.addEventListener('click', () => chooseEquipMode(
         spoopKey(spoop),
@@ -2821,6 +2828,38 @@
     '</div>';
   }
 
+  function combatControlHtml(spoop) {
+    const info = spoop.attackStyles || { style: spoop.attackStyle || 'crush', best: spoop.attackStyle || 'crush', weapon: 'Unarmed', styles: [] };
+    const styles = info.styles && info.styles.length ? info.styles : [{ id: info.style || 'crush', name: 'Crush', bonus: 0 }];
+    const current = styles.find((row) => row.id === info.style) || styles[0];
+    const best = styles.find((row) => row.id === info.best) || current;
+    const weapon = info.weapon || 'Unarmed';
+    const tabs = styles.map((row) => {
+      const on = row.id === current.id;
+      const bonus = Number(row.bonus) || 0;
+      const shown = (bonus > 0 ? '+' : '') + bonus;
+      return '<button type="button" class="attack-tab' + (on ? ' is-on' : '') + '" data-attackstyle="' + row.id + '" role="tab" aria-selected="' + on + '">' +
+        escapeHtml(row.name) + '<span>' + shown + '</span></button>';
+    }).join('');
+    return '<div class="control-block">' +
+      '<h4>Combat</h4>' +
+      '<p class="control-note" data-control="combat">' + escapeHtml(combatNote(weapon, current, best, styles.length)) + '</p>' +
+      '<div class="attack-tabs" role="tablist" aria-label="Attack style">' + tabs + '</div>' +
+    '</div>';
+  }
+
+  function combatNote(weapon, current, best, count) {
+    const swing = current && current.name ? current.name.toLowerCase() : 'crush';
+    if (count <= 1) {
+      return weapon + ' attacks with ' + swing + '. Fights use that style against the other spoop\'s matching defence.';
+    }
+    if (current && best && current.id === best.id) {
+      return weapon + ' hits hardest with ' + swing + ', so that is the default. You can pick another swing. Armor can be weaker to stab, slash, or crush, so a different swing can still land more often.';
+    }
+    const strongest = best && best.name ? best.name.toLowerCase() : swing;
+    return weapon + ' is set to ' + swing + '. ' + strongest.charAt(0).toUpperCase() + strongest.slice(1) + ' is the strongest swing on this weapon. Armor can be weaker to stab, slash, or crush, so this swing can still be the right one.';
+  }
+
   function spoopControlsHtml(spoop, build, buildTabs, state) {
     const style = build === 'ranged' ? 'ranged' : build === 'magic' ? 'magic' : 'melee';
     const current = spoop.focus || '';
@@ -2857,6 +2896,7 @@
     return '<section class="spoop-controls mt-4 rounded-xl border border-slate-700 bg-slate-800/60 p-4">' +
       '<h3>Spoop Controls</h3>' +
       '<div class="control-row">' +
+        combatControlHtml(spoop) +
         '<div class="control-block">' +
           '<h4>Equip</h4>' +
           '<p class="control-note" data-control="equip">' + equipNote + '</p>' +
@@ -2889,6 +2929,7 @@
   let settingSell = false;
   let settingCrate = false;
   let settingEquip = false;
+  let settingAttack = false;
   let settingDuel = false;
   let wearing = false;
   let duelModalOpen = false;
@@ -2939,6 +2980,25 @@
 
   function restoreControls() {
     if (lastState) render(lastState);
+  }
+
+  async function chooseAttackStyle(name, style, current) {
+    if (settingAttack || !style || style === current) return;
+    settingAttack = true;
+    markTabs('[data-attackstyle]', 'data-attackstyle', style);
+    try {
+      const data = await api('/api/spoops', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'attackstyle', name, style }),
+      });
+      render(data);
+    } catch (err) {
+      restoreControls();
+      window.alert(err.message);
+    } finally {
+      settingAttack = false;
+    }
   }
 
   async function chooseEquipMode(name, mode, current) {
@@ -3956,18 +4016,18 @@
     return '<svg viewBox="0 0 14 14" width="14" height="14" class="shrink-0 text-slate-300" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round">' + paths[kind] + '</svg>';
   }
 
-  function statLine(kind, label, value, suffix) {
+  function statLine(kind, label, value, suffix, active) {
     const n = Number(value) || 0;
     const tone = n > 0 ? 'text-emerald-400' : n < 0 ? 'text-rose-400' : 'text-amber-200/70';
     const shown = (n > 0 ? '+' : '') + n + (suffix || '');
-    return '<div class="flex items-center gap-1.5 py-0.5">' +
+    return '<div class="flex items-center gap-1.5 py-0.5' + (active ? ' is-attack-style' : '') + '">' +
       statIcon(kind) +
       '<span class="flex-1 text-xs text-slate-300">' + label + '</span>' +
       '<span class="text-xs tabular-nums ' + tone + '">' + shown + '</span>' +
     '</div>';
   }
 
-  function renderCombatStats(stats) {
+  function renderCombatStats(stats, attackStyle) {
     const sheet = stats || {
       attack: { stab: 0, slash: 0, crush: 0, magic: 0, range: 0 },
       defence: { stab: 0, slash: 0, crush: 0, magic: 0, range: 0 },
@@ -3976,19 +4036,19 @@
     const attack = sheet.attack;
     const defence = sheet.defence;
     const other = sheet.other;
-    const column = (title, values) =>
+    const column = (title, values, markAttack) =>
       '<div>' +
         '<p class="text-[11px] uppercase tracking-wide text-slate-500 mb-1">' + title + '</p>' +
-        statLine('stab', 'Stab', values.stab) +
-        statLine('slash', 'Slash', values.slash) +
-        statLine('crush', 'Crush', values.crush) +
-        statLine('magic', 'Magic', values.magic) +
-        statLine('range', 'Range', values.range) +
+        statLine('stab', 'Stab', values.stab, '', markAttack && attackStyle === 'stab') +
+        statLine('slash', 'Slash', values.slash, '', markAttack && attackStyle === 'slash') +
+        statLine('crush', 'Crush', values.crush, '', markAttack && attackStyle === 'crush') +
+        statLine('magic', 'Magic', values.magic, '', markAttack && attackStyle === 'magic') +
+        statLine('range', 'Range', values.range, '', markAttack && attackStyle === 'range') +
       '</div>';
     return '<h3 class="text-sm text-slate-300 mb-3">Stats</h3>' +
       '<div class="spoop-sheet">' +
-        column('Attack bonus', attack) +
-        column('Defence bonus', defence) +
+        column('Attack bonus', attack, true) +
+        column('Defence bonus', defence, false) +
         '<div class="spoop-sheet-other">' +
           '<p class="text-[11px] uppercase tracking-wide text-slate-500 mb-1">Other bonuses</p>' +
           '<div class="spoop-sheet-pair">' +
@@ -4043,7 +4103,14 @@
     return '';
   }
 
-  function playRoll(roll) {
+  function playRoll(roll, opts) {
+    const speed = Math.max(1, Number(opts && opts.speed) || 1);
+    const autoNext = !!(opts && opts.autoNext);
+    const pauseMs = Math.max(0, Number(opts && opts.pauseMs) || 0);
+    const step = Math.max(0, Math.floor(Number(opts && opts.step) || 0));
+    const total = Math.max(0, Math.floor(Number(opts && opts.total) || 0));
+    const spinMs = 5100 / speed;
+    const settleMs = 5600 / speed;
     return new Promise((resolve) => {
       const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const overlay = document.createElement('div');
@@ -4061,10 +4128,11 @@
         const lamp = lampId ? ' is-lamp is-lamp-' + lampId : '';
         return '<div class="roll-card' + quality + mega + lamp + gearTierClass(item, baseline) + '" data-i="' + i + '">' + icon + '<span>' + escapeHtml(item ? item.name : '') + '</span></div>';
       }).join('');
+      const heading = total > 1 ? 'Opening ' + step + ' of ' + total : 'Opening';
       overlay.innerHTML =
         '<div class="roll-modal" role="dialog" aria-modal="true" aria-label="' + escapeHtml(roll.crateName) + '">' +
           '<p class="text-xs uppercase tracking-wide text-amber-200/80">' + escapeHtml(roll.crateName) + '</p>' +
-          '<h2 class="text-lg text-slate-100 mb-3">Opening</h2>' +
+          '<h2 class="text-lg text-slate-100 mb-3">' + heading + '</h2>' +
           '<div class="roll-window"><div class="roll-marker"></div><div class="roll-strip">' + cards + '</div></div>' +
           '<p class="roll-result hidden"></p>' +
           '<button type="button" class="roll-take hidden mt-3 px-3 py-1.5 rounded bg-amber-400 text-slate-900 font-semibold">Take it</button>' +
@@ -4075,18 +4143,23 @@
       const take = overlay.querySelector('.roll-take');
       const win = overlay.querySelector('.roll-card[data-i="' + roll.winIndex + '"]');
       let settled = false;
+      const close = () => {
+        overlay.remove();
+        resolve();
+      };
       const finish = () => {
         if (settled) return;
         settled = true;
         if (win) win.classList.add('is-win');
         result.textContent = roll.detail || (roll.winner && roll.winner.name) || 'Got an item';
         result.classList.remove('hidden');
+        if (autoNext) {
+          window.setTimeout(close, pauseMs || 1000);
+          return;
+        }
         take.classList.remove('hidden');
       };
-      take.addEventListener('click', () => {
-        overlay.remove();
-        resolve();
-      });
+      take.addEventListener('click', close);
       const view = overlay.querySelector('.roll-window');
       const viewW = view.clientWidth || 480;
       const cardW = (win && win.offsetWidth ? win.offsetWidth : 104) + 8;
@@ -4103,18 +4176,127 @@
       strip.style.transform = 'translateX(' + (-travel) + 'px)';
       void strip.offsetWidth;
       requestAnimationFrame(() => {
-        strip.style.transition = 'transform 5.1s cubic-bezier(0.05, 0.65, 0.05, 1)';
+        strip.style.transition = 'transform ' + (spinMs / 1000) + 's cubic-bezier(0.05, 0.65, 0.05, 1)';
         strip.style.transform = 'translateX(' + (-target) + 'px)';
       });
       strip.addEventListener('transitionend', (ev) => {
         if (ev.target === strip && ev.propertyName === 'transform') finish();
       });
-      window.setTimeout(finish, 5600);
+      window.setTimeout(finish, settleMs);
     });
+  }
+
+  async function playRolls(rolls) {
+    const list = Array.isArray(rolls) ? rolls.filter(Boolean) : [];
+    if (!list.length) return;
+    if (list.length === 1) {
+      await playRoll(list[0]);
+      return;
+    }
+    for (let i = 0; i < list.length; i++) {
+      const last = i === list.length - 1;
+      await playRoll(list[i], {
+        speed: 2,
+        autoNext: !last,
+        pauseMs: 1000,
+        step: i + 1,
+        total: list.length,
+      });
+    }
   }
 
   let buyingCrate = false;
   let askingCrate = false;
+  const LAMP_CHEST_BUY_MAX = 20;
+
+  function askLampChestBuy(crate, price, purse) {
+    const unit = Math.max(1, Math.floor(Number(price) || 0));
+    const gold = Math.max(0, Math.floor(Number(purse) || 0));
+    const cap = Math.max(1, Math.min(
+      Math.floor(Number(crate && crate.lampBuyMax) || LAMP_CHEST_BUY_MAX),
+      Math.floor(gold / unit) || 0
+    ));
+    const afford = gold >= unit;
+    return new Promise((resolve) => {
+      const overlay = document.createElement('div');
+      overlay.className = 'roll-overlay';
+      overlay.innerHTML =
+        '<div class="roll-modal sell-ask" role="dialog" aria-modal="true" aria-labelledby="ask-title">' +
+          '<h2 id="ask-title" class="text-lg text-slate-100" data-title></h2>' +
+          '<p class="mt-2 text-sm text-slate-300" data-detail></p>' +
+          (afford
+            ? '<div class="mt-3 flex items-center gap-2 text-sm">' +
+                '<span class="text-slate-400 mr-auto">How many</span>' +
+                '<button type="button" data-less class="px-2 py-1 rounded-lg bg-slate-700 text-slate-100 disabled:opacity-40">−</button>' +
+                '<span data-n class="tabular-nums w-8 text-center text-slate-100">1</span>' +
+                '<button type="button" data-more class="px-2 py-1 rounded-lg bg-slate-700 text-slate-100 disabled:opacity-40">+</button>' +
+                (cap > 1 ? '<button type="button" data-all class="px-2 py-1 rounded-lg bg-slate-700 text-amber-200">All ' + cap + '</button>' : '') +
+              '</div>'
+            : '') +
+          '<div class="mt-4 flex justify-end gap-2">' +
+            '<button type="button" data-cancel class="px-3 py-1.5 rounded-lg bg-slate-600 hover:bg-slate-500 text-sm">' + (afford ? 'Cancel' : 'Close') + '</button>' +
+            (afford ? '<button type="button" data-yes class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-sm font-medium text-slate-950">Open</button>' : '') +
+          '</div>' +
+        '</div>';
+      let howMany = 1;
+      let done = false;
+      const title = overlay.querySelector('[data-title]');
+      const detail = overlay.querySelector('[data-detail]');
+      const countEl = overlay.querySelector('[data-n]');
+      const yesBtn = overlay.querySelector('[data-yes]');
+      const lessBtn = overlay.querySelector('[data-less]');
+      const moreBtn = overlay.querySelector('[data-more]');
+      const paint = () => {
+        const total = unit * howMany;
+        if (countEl) countEl.textContent = String(howMany);
+        title.textContent = howMany > 1 ? 'Open ' + howMany + ' ' + crate.name + 's?' : 'Open ' + crate.name + '?';
+        detail.innerHTML = afford
+          ? 'This spends <span class="text-amber-200 tabular-nums">' + total.toLocaleString() + ' gold</span>.'
+          : 'This costs <span class="text-amber-200 tabular-nums">' + unit.toLocaleString() + ' gold</span>. You have ' + gold.toLocaleString() + '.';
+        if (yesBtn) yesBtn.textContent = howMany > 1 ? 'Open ' + howMany : 'Open';
+        if (lessBtn) lessBtn.disabled = howMany <= 1;
+        if (moreBtn) moreBtn.disabled = howMany >= cap;
+      };
+      const finish = (accepted) => {
+        if (done) return;
+        done = true;
+        document.removeEventListener('keydown', onKey);
+        overlay.remove();
+        resolve(accepted ? howMany : 0);
+      };
+      const onKey = (ev) => {
+        if (ev.key === 'Escape') finish(false);
+        if (ev.key === 'Enter' && afford) {
+          ev.preventDefault();
+          finish(true);
+        }
+      };
+      overlay.addEventListener('click', (ev) => {
+        if (ev.target === overlay || ev.target.closest('[data-cancel]')) return finish(false);
+        if (ev.target.closest('[data-less]')) {
+          howMany = Math.max(1, howMany - 1);
+          paint();
+          return;
+        }
+        if (ev.target.closest('[data-more]')) {
+          howMany = Math.min(cap, howMany + 1);
+          paint();
+          return;
+        }
+        if (ev.target.closest('[data-all]')) {
+          howMany = cap;
+          paint();
+          return;
+        }
+        if (afford && ev.target.closest('[data-yes]')) finish(true);
+      });
+      document.addEventListener('keydown', onKey);
+      document.body.appendChild(overlay);
+      paint();
+      const focus = overlay.querySelector(afford ? '[data-yes]' : '[data-cancel]');
+      if (focus) focus.focus();
+    });
+  }
 
   async function buyCrate(name, crateId, purse, crateDiscount) {
     const crate = (lastState && lastState.crates || []).find((c) => c.id === crateId);
@@ -4126,16 +4308,22 @@
     const isReset = !!crate.resets;
     askingCrate = true;
     let yes = false;
+    let count = 1;
     try {
-      yes = await askConfirm({
-        title: (isReset ? 'Buy ' : 'Open ') + crate.name + '?',
-        detail: afford
-          ? (isReset
-            ? 'This spends <span class="text-amber-200 tabular-nums">' + cost + ' gold</span> for <strong>one skill tree reset</strong>. Use it from the skill tree panel.'
-            : 'This spends <span class="text-amber-200 tabular-nums">' + cost + ' gold</span>.')
-          : 'This costs <span class="text-amber-200 tabular-nums">' + cost + ' gold</span>. You have ' + Number(purse || 0).toLocaleString() + '.',
-        yes: afford ? (isReset ? 'Buy' : 'Open') : null,
-      });
+      if (crate.lamps) {
+        count = await askLampChestBuy(crate, price, purse);
+        yes = count > 0;
+      } else {
+        yes = await askConfirm({
+          title: (isReset ? 'Buy ' : 'Open ') + crate.name + '?',
+          detail: afford
+            ? (isReset
+              ? 'This spends <span class="text-amber-200 tabular-nums">' + cost + ' gold</span> for <strong>one skill tree reset</strong>. Use it from the skill tree panel.'
+              : 'This spends <span class="text-amber-200 tabular-nums">' + cost + ' gold</span>.')
+            : 'This costs <span class="text-amber-200 tabular-nums">' + cost + ' gold</span>. You have ' + Number(purse || 0).toLocaleString() + '.',
+          yes: afford ? (isReset ? 'Buy' : 'Open') : null,
+        });
+      }
     } finally {
       askingCrate = false;
     }
@@ -4145,9 +4333,9 @@
       const data = await api('/api/spoops', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'spend', name, crate: crateId }),
+        body: JSON.stringify({ action: 'spend', name, crate: crateId, count }),
       });
-      if (data.roll) await playRoll(data.roll);
+      await playRolls(data.rolls || (data.roll ? [data.roll] : []));
       const fresh = await api('/api/spoops');
       render(fresh);
     } catch (err) {

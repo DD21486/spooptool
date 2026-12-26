@@ -1079,6 +1079,49 @@ body[data-page="list"] #spoop-root {
   display: none;
 }
 
+.attack-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.attack-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid #334155;
+  background: #111827;
+  color: #cbd5e1;
+  font-size: 14px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.attack-tab span {
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+}
+
+.attack-tab.is-on {
+  border-color: #f0d878;
+  color: #fde68a;
+  background: #2a2112;
+}
+
+.attack-tab.is-on span {
+  color: #fde68a;
+}
+
+.spoop-sheet .is-attack-style {
+  border-radius: 6px;
+  background: rgba(240, 216, 120, 0.12);
+  padding-left: 4px;
+  padding-right: 4px;
+}
+
 .sell-tabs {
   display: flex;
   gap: 8px;
@@ -1100,7 +1143,8 @@ body[data-page="list"] #spoop-root {
 
 .build-tab:hover,
 .focus-tab:hover,
-.sell-tab:hover {
+.sell-tab:hover,
+.attack-tab:hover {
   border-color: #64748b;
   color: #f8fafc;
   background: #1e293b;
@@ -1108,7 +1152,8 @@ body[data-page="list"] #spoop-root {
 
 .build-tab:active,
 .focus-tab:active,
-.sell-tab:active {
+.sell-tab:active,
+.attack-tab:active {
   transform: scale(0.97);
 }
 
@@ -1930,6 +1975,7 @@ body[data-page="detail"] .crate-btn {
 
 body[data-page="detail"] .build-tab,
 body[data-page="detail"] .focus-tab,
+body[data-page="detail"] .attack-tab,
 body[data-page="detail"] .duel-gold,
 body[data-page="detail"] .duel-form select {
   border-radius: 2px;
@@ -1954,10 +2000,16 @@ body[data-page="detail"] .build-tab.is-on.is-melee,
 body[data-page="detail"] .build-tab.is-on.is-melee:hover,
 body[data-page="detail"] .focus-tab.is-on,
 body[data-page="detail"] .focus-tab.is-on:hover,
-body[data-page="detail"] .sell-tab.is-on {
+body[data-page="detail"] .sell-tab.is-on,
+body[data-page="detail"] .attack-tab.is-on,
+body[data-page="detail"] .attack-tab.is-on:hover {
   background: linear-gradient(180deg, #a07a28, #5a4010);
   color: #fff6c2;
   border-color: #f0d878;
+}
+
+body[data-page="detail"] .attack-tab.is-on span {
+  color: #fff6c2;
 }
 
 body[data-page="detail"] .build-tab.is-on.is-ranged,

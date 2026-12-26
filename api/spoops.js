@@ -1,5 +1,5 @@
 const { load, save, keepReminderMarks, peekArenaCard, saveArenaCard, peekDuelFlags, peekDuelState, loadReplays, attachReplays } = require('../lib/spoop/store');
-const { advance, openCrate, openHeldCrate, openMegaChest, useLamps, sellBankItem, sellJackpot, listAuctionItem, buyAuctionItem, cancelAuctionItem, equipBankItem, unequipItem, applyWearRules, setCombatBuild, setTrainingFocus, setAutoSell, setAutoCrate, setEquipMode, issueDuel, cancelDuel, declineDuel, acceptDuel, presentWorld, presentDuelWatch, nextEventAfter, hungerNightBetween, STARTER_NAME, createWorld, hashString, mulberry32, arenaSnapshot, noteOddsHour, testArena, testRaid, testRaidNight, learnTreeNode, saveSkillTree, resetSkillTree, setTreePreviewLive } = require('../lib/spoop/engine');
+const { advance, openCrate, openHeldCrate, openMegaChest, useLamps, sellBankItem, sellJackpot, listAuctionItem, buyAuctionItem, cancelAuctionItem, equipBankItem, unequipItem, applyWearRules, setCombatBuild, setTrainingFocus, setAutoSell, setAutoCrate, setEquipMode, setAttackStyle, issueDuel, cancelDuel, declineDuel, acceptDuel, presentWorld, presentDuelWatch, nextEventAfter, hungerNightBetween, STARTER_NAME, createWorld, hashString, mulberry32, arenaSnapshot, noteOddsHour, testArena, testRaid, testRaidNight, learnTreeNode, saveSkillTree, resetSkillTree, setTreePreviewLive } = require('../lib/spoop/engine');
 const { publishEvents, publishArena, publishPk, takeDiscordQueue, deliverDiscord } = require('../lib/spoop/publish');
 const { sendDueArenaReminders } = require('../lib/spoop/arena-reminders');
 const { syncPk } = require('../lib/spoop/pk-settle');
@@ -200,7 +200,7 @@ async function handlePost(req) {
   if (action === 'spend') {
     const now = new Date(state.clock);
     const rng = mulberry32(hashString(`${spoop.name}|crate|${now.toISOString()}|${spoop.gold}|${body.crate}|${Math.random()}`));
-    const result = openCrate(spoop, body.crate, now, rng);
+    const result = openCrate(spoop, body.crate, now, rng, body.count);
     if (!result.ok) return { status: 400, payload: { error: result.error } };
     await noteCrateOpen(req, { spoop: spoop.name, crateId: body.crate, source: 'buy' });
     const saved = await save(state, state.clock);
@@ -214,8 +214,9 @@ async function handlePost(req) {
     }], state)) {
       await save(state, state.clock);
     }
-    const payload = presentWorld(state, debug, [result.text]);
+    const payload = presentWorld(state, debug, result.texts || [result.text]);
     payload.roll = result.roll;
+    if (result.rolls) payload.rolls = result.rolls;
     return { status: 200, payload };
   }
 
@@ -367,6 +368,14 @@ async function handlePost(req) {
       await save(state, state.clock);
     }
     return { status: 200, payload: presentWorld(state, debug, result.text ? [result.text] : []) };
+  }
+
+  if (action === 'attackstyle') {
+    const result = setAttackStyle(spoop, body.style);
+    if (!result.ok) return { status: 400, payload: { error: result.error } };
+    const saved = await save(state, state.clock);
+    if (!saved) return { status: 409, payload: { error: 'The world moved. Try again.' } };
+    return { status: 200, payload: presentWorld(state, debug) };
   }
 
   if (action === 'equipmode') {
