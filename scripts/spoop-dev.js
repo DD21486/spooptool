@@ -13,6 +13,8 @@ const ROOT = path.join(__dirname, '..');
 const PORT = Number(process.argv[2] || 4792);
 const LIVE = 'https://spooptool.vercel.app/api/spoops';
 const e = require(ROOT + '/lib/spoop/engine');
+const { xpForLevel } = require(ROOT + '/lib/xpTable');
+const { NAMED_GEAR, MEGA_RARES, CUSTOM_HELMS } = require(ROOT + '/lib/spoop/data');
 
 const ARMOUR = new Set(['head', 'body', 'legs', 'shield', 'gloves', 'boots']);
 
@@ -79,6 +81,60 @@ async function pullLive(state) {
   return matched + ' spoops from the live site';
 }
 
+const PREVIEW_KITS = {
+  melee: ['scythe', 'torva-helm', 'torva-body', 'bandos-legs', 'bandos-boots', 'fire-cape', 'barrows-gloves'],
+  ranged: ['twisted-bow', 'arma-helm', 'masori-body', 'arma-legs', 'assembler', 'ranger-gloves'],
+  magic: ['shadow', 'ancestral-hat', 'ancestral-top', 'blue-legs', 'imbued-sara', 'occult'],
+};
+
+function gearById(id) {
+  return NAMED_GEAR.find((row) => row.id === id)
+    || MEGA_RARES.find((row) => row.id === id)
+    || CUSTOM_HELMS.find((row) => row.id === id);
+}
+
+function wearPreviewKit(spoop, ids) {
+  spoop.equipped = spoop.equipped || {};
+  ids.forEach((id, i) => {
+    const spec = gearById(id);
+    if (!spec) return;
+    spoop.equipped[spec.slot] = {
+      id: i + 1,
+      slot: spec.slot,
+      tier: spec.tier,
+      quality: 'standard',
+      baseId: spec.baseId,
+      baseName: spec.name,
+      style: spec.style || null,
+      osrsId: spec.osrsId,
+      gearStyle: spec.gearStyle || null,
+      plainName: true,
+    };
+  });
+}
+
+function readyDomainPreview(geared) {
+  const Domain = require('../lib/spoop/domain');
+  Domain.ensure(state);
+  state.domain.open = true;
+  state.domain.openedBy = 'Preview';
+  state.domain.openedSkill = 'attack';
+  state.domain.openedAt = new Date().toISOString();
+  state.domain.dormant = false;
+  state.domain.run = null;
+  const styles = ['melee', 'ranged', 'magic'];
+  Object.values(state.spoops).forEach((row, i) => {
+    row.gold = Math.max(Number(row.gold) || 0, 6000000);
+    if (!geared) return;
+    for (const skill of ['attack', 'strength', 'defence', 'hitpoints', 'ranged', 'magic', 'prayer']) {
+      row.skills[skill] = Math.max(Number(row.skills[skill]) || 0, xpForLevel(95));
+    }
+    const style = styles[i % styles.length];
+    row.build = style;
+    wearPreviewKit(row, PREVIEW_KITS[style]);
+  });
+}
+
 let state = baseWorld();
 let seeded = '';
 
@@ -129,10 +185,34 @@ function handlePost(body) {
     const crateId = String(body.crate || '');
     const rng = e.mulberry32(e.hashString(`${spoop.name}|held|${now.toISOString()}|${crateId}|${spoop.heldCrates && spoop.heldCrates[crateId]}|${Math.random()}`));
     result = e.openHeldCrate(spoop, crateId, now, rng);
+  } else if (body.action === 'domain') {
+    result = e.enterDomain(state, spoop, body.party, new Date());
+    if (result.ok && state.domain && state.domain.run) {
+      state.domain.run.fightAt = new Date(Date.now() + 20000).toISOString();
+    }
   } else if (body.action === 'debug') {
     if (body.op === 'reset') {
       state = JSON.parse(seeded);
       return { status: 200, payload: e.presentWorld(state, true, ['Back to the preview start.']) };
+    }
+    if (body.op === 'domain-open' || body.op === 'domain-ready') {
+      readyDomainPreview(body.op === 'domain-ready');
+      return { status: 200, payload: e.presentWorld(state, true, ['The Gods\' Domain is open in this preview.']) };
+    }
+    if (body.op === 'domain-now') {
+      if (state.domain && state.domain.run) state.domain.run.fightAt = new Date(Date.now() - 1000).toISOString();
+      const resolved = e.resolveDomain(state, new Date());
+      return { status: 200, payload: e.presentWorld(state, true, resolved ? [resolved.text] : ['No Domain fight was waiting.']) };
+    }
+    if (body.op === 'domain-end') {
+      const Domain = require('../lib/spoop/domain');
+      Domain.ensure(state);
+      state.domain.open = true;
+      state.domain.dormant = true;
+      state.domain.endedAt = new Date().toISOString();
+      state.domain.endedBy = state.domain.endedBy || 'Preview';
+      state.domain.run = null;
+      return { status: 200, payload: e.presentWorld(state, true, ['Season 1 is over in this preview.']) };
     }
     const from = new Date(state.clock);
     let target = null;
@@ -169,10 +249,19 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
+  if (url.pathname === '/api/arena') {
+    e.resolveDomain(state, new Date());
+    const snap = e.arenaSnapshot(state);
+    if (url.searchParams.get('replay') === '1' && (url.searchParams.get('domain') === '1' || url.searchParams.get('domain') === 'true')) {
+      return json(res, 200, { domain: snap.domain, last: snap.domainLast, serverNow: new Date().toISOString() });
+    }
+    return json(res, 200, Object.assign({}, snap, { serverNow: new Date().toISOString() }));
+  }
   if (url.pathname === '/api/spoops') {
     if (req.method === 'GET') {
       const icon = url.searchParams.get('icon');
       if (icon) return proxyIcon(parseInt(url.searchParams.get('id'), 10) || 0, res);
+      e.resolveDomain(state, new Date());
       return json(res, 200, e.presentWorld(state, true, []));
     }
     let raw = '';

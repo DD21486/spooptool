@@ -921,6 +921,13 @@
         '<button type="button" data-debug="real" class="px-2 py-1 rounded bg-slate-800 text-slate-300">Use real clock</button>' +
         '<button type="button" data-debug="reset" class="px-2 py-1 rounded bg-slate-800 text-rose-300">Reset spoop</button>' +
       '</div>' +
+      (state.useSim
+        ? '<div class="flex flex-wrap gap-1 mt-2">' +
+            '<button type="button" data-debug="domain-ready" class="px-2 py-1 rounded bg-slate-700 text-slate-100">Open Domain</button>' +
+            '<button type="button" data-debug="domain-now" class="px-2 py-1 rounded bg-slate-700 text-slate-100">Start Domain fight</button>' +
+            '<button type="button" data-debug="domain-end" class="px-2 py-1 rounded bg-slate-700 text-slate-100">End season</button>' +
+          '</div>'
+        : '') +
       (happened.length
         ? '<ul class="mt-2 space-y-1 text-slate-400 max-h-28 overflow-auto">' + happened.map((line) => '<li>' + escapeHtml(line) + '</li>').join('') + '</ul>'
         : '');
@@ -940,6 +947,9 @@
       else if (op === 'reset') {
         if (!window.confirm('Reset SpoopSpooply back to a new spoop?')) return;
         body = { action: 'debug', op: 'reset' };
+      }
+      else if (op === 'domain-ready' || op === 'domain-now' || op === 'domain-end') {
+        body = { action: 'debug', op: op };
       }
       const data = await api('/api/spoops', {
         method: 'POST',
@@ -1362,8 +1372,18 @@
 
   function startNextTimers() {
     paintNextActions();
+    paintDomainLeft();
     if (nextTimer) return;
-    nextTimer = window.setInterval(paintNextActions, 1000);
+    nextTimer = window.setInterval(() => {
+      paintNextActions();
+      paintDomainLeft();
+    }, 1000);
+  }
+
+  function paintDomainLeft() {
+    const el = document.querySelector('[data-domain-left]');
+    const run = lastState && lastState.domain && lastState.domain.run;
+    if (el && run) el.textContent = domainLeftLabel(run);
   }
 
   function feedLine(text) {
@@ -1564,11 +1584,12 @@
       );
     }).join('');
     const board = cards ? '<div class="spoop-grid">' + cards + '</div>' : '<p class="spoop-log-empty">No spoops yet.</p>';
-    root.innerHTML = '<div class="spoop-main">' + duelBarHtml(state) + pkBannerHtml(state.pk) + renderMap(spoops) + feudsStrip(state) + board + '</div>' + renderFeed(spoops);
+    root.innerHTML = '<div class="spoop-main">' + domainBannerHtml(state) + duelBarHtml(state) + pkBannerHtml(state.pk) + renderMap(spoops) + feudsStrip(state) + board + '</div>' + renderFeed(spoops);
     const map = mountMapZoom(root);
     bindSpoopHover(root, map);
     bindFeedSort(root, spoops);
     bindDuelBar(root);
+    bindDomain(root, state);
     paint(state);
   }
 
@@ -2366,6 +2387,8 @@
       '<div class="crate-shop">' + crates + '</div>';
 
     root.innerHTML =
+      domainBannerHtml(state) +
+      domainEntryHtml(state, spoop) +
       duelBarHtml(state, spoop) +
       '<div class="spoop-detail-layout">' +
       '<div class="spoop-detail-main">' +
@@ -2490,6 +2513,7 @@
       btn.addEventListener('click', () => chooseFocus(spoopKey(spoop), btn.getAttribute('data-focus'), spoop.focus || ''));
     });
     bindDuelBar(root);
+    bindDomain(root, state);
     bindSkillRows(root);
     bindTreeButton(root, state, spoop);
     const sendDuelBtn = root.querySelector('[data-duel-send]');
@@ -2779,6 +2803,106 @@
       : 'PK · ' + pk.a + ' vs ' + pk.b + ' · ' + (pk.reason || '');
     if (pk.staked) return '<p class="spoop-pk">' + escapeHtml(text) + '</p>';
     return '<a class="spoop-pk" href="/raid3d.html?live">' + escapeHtml(text) + '</a>';
+  }
+
+  function domainLeftLabel(run) {
+    const left = Math.max(0, Date.parse(run && run.fightAt) - Date.now());
+    const mm = Math.floor(left / 60000);
+    const ss = Math.floor((left % 60000) / 1000);
+    return mm + ':' + String(ss).padStart(2, '0');
+  }
+
+  function domainBannerHtml(state) {
+    const domain = state && state.domain;
+    if (!domain) return '';
+    if (domain.dormant && domain.seasonEnd) {
+      return '<section class="spoop-domain is-end"><p class="spoop-domain-kicker">Season 1</p><h2>' +
+        escapeHtml(domain.seasonEnd.title) + '</h2><p>' + escapeHtml(domain.seasonEnd.message) + '</p></section>';
+    }
+    if (domain.run) {
+      return '<a class="spoop-domain" href="/raid3d.html?domain"><p class="spoop-domain-kicker">The Gods\' Domain</p><h2>Fight in <span data-domain-left>' +
+        escapeHtml(domainLeftLabel(domain.run)) + '</span></h2><p>' + escapeHtml((domain.run.party || []).join(', ')) +
+        ' · watch the countdown and the fights</p></a>';
+    }
+    if (domain.last && domain.last.hasReplay) {
+      const line = domain.last.cleared
+        ? (domain.last.leader || 'A spoop') + ' killed Guthix.'
+        : (domain.last.party || []).join(', ') + ' fell in the Domain.';
+      return '<a class="spoop-domain" href="/raid3d.html?domain"><p class="spoop-domain-kicker">The Gods\' Domain</p><h2>' +
+        escapeHtml(domain.last.cleared ? 'Guthix has fallen' : 'The party fell') + '</h2><p>' + escapeHtml(line) + ' Watch the replay.</p></a>';
+    }
+    if (domain.open) {
+      return '<section class="spoop-domain"><p class="spoop-domain-kicker">The Gods\' Domain</p><h2>The gates are open</h2><p>' +
+        escapeHtml(domain.openedBy || 'A spoop') + ' reached level 90. Pay 5,000,000 gold on a spoop page, pick two others, and go in.</p></section>';
+    }
+    return '';
+  }
+
+  function domainEntryHtml(state, spoop) {
+    const domain = state && state.domain;
+    if (!domain || !domain.open || domain.dormant || domain.run) return '';
+    const others = (state.spoops || []).filter((row) => spoopKey(row) !== spoopKey(spoop));
+    if (others.length < 2) return '';
+    const optionHtml = (selected) => others.map((row, i) => {
+      const style = (row.fight && row.fight.style) || (row.equipped && row.equipped.weapon && row.equipped.weapon.style) || 'melee';
+      return '<option value="' + escapeHtml(spoopKey(row)) + '"' + (i === selected ? ' selected' : '') + '>' +
+        escapeHtml(row.name) + ' · ' + escapeHtml(style) + ' · cb ' + row.combat + '</option>';
+    }).join('');
+    const gold = Number(spoop.gold || 0);
+    const ready = gold >= (domain.fee || 5000000);
+    return '<section class="spoop-domain-enter">' +
+      '<p class="spoop-domain-kicker">The Gods\' Domain</p>' +
+      '<h2>Pay 5,000,000 gold</h2>' +
+      '<p>Pick two other spoops. Mixed combat styles help. The party fights Zamorak, Armadyl, and Bandos, then ' +
+      escapeHtml(spoop.name) + ' faces Guthix alone.</p>' +
+      '<label>First ally<select data-domain-mate>' + optionHtml(0) + '</select></label>' +
+      '<label>Second ally<select data-domain-mate>' + optionHtml(1) + '</select></label>' +
+      '<button type="button" data-domain-enter="' + escapeHtml(spoopKey(spoop)) + '"' + (ready ? '' : ' disabled') + '>' +
+      (ready ? 'Pay and enter' : 'Need 5,000,000 gold') + '</button>' +
+      '<p class="spoop-domain-note" data-domain-note></p>' +
+      '</section>';
+  }
+
+  function bindDomain(root, state) {
+    const btn = root.querySelector('[data-domain-enter]');
+    if (!btn) return;
+    btn.addEventListener('click', async () => {
+      const mates = Array.from(root.querySelectorAll('[data-domain-mate]')).map((el) => el.value);
+      const note = root.querySelector('[data-domain-note]');
+      btn.disabled = true;
+      try {
+        const data = await api('/api/spoops', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'domain', name: btn.getAttribute('data-domain-enter'), party: mates }),
+        });
+        render(data);
+      } catch (err) {
+        btn.disabled = false;
+        if (note) note.textContent = err.message || 'Could not enter.';
+      }
+    });
+  }
+
+  function showSeasonEnd(state) {
+    const end = state && state.domain && state.domain.seasonEnd;
+    if (!end || !window.SpoopFrozen) return;
+    if (document.getElementById('world-frozen') && document.getElementById('world-frozen').dataset.season === '1') return;
+    window.SpoopFrozen.show({
+      frozen: true,
+      title: end.title,
+      message: end.message,
+    });
+    const host = document.getElementById('world-frozen');
+    if (!host) return;
+    host.dataset.season = '1';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'world-frozen-look';
+    btn.textContent = 'Look at the world';
+    btn.addEventListener('click', () => { host.remove(); });
+    const card = host.querySelector('.world-frozen');
+    if (card) card.appendChild(btn);
   }
 
   function duelBarHtml(state, spoop) {
@@ -4886,6 +5010,7 @@
     if (page === 'detail') renderDetail(state);
     else if (page === 'auction') renderAuction(state);
     else renderList(state);
+    showSeasonEnd(state);
     if (window.SpoopTree && window.SpoopTree.isOpen()) window.SpoopTree.refresh(state);
     if (keepDuels) openDuelModal(state);
     mountDebug(state);

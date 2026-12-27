@@ -1,6 +1,6 @@
 const { load, save, keepReminderMarks, peekArenaCard, saveArenaCard, peekDuelFlags, peekDuelState, loadReplays, attachReplays } = require('../lib/spoop/store');
-const { advance, openCrate, openHeldCrate, openMegaChest, useLamps, sellBankItem, sellJackpot, listAuctionItem, buyAuctionItem, cancelAuctionItem, equipBankItem, unequipItem, applyWearRules, setCombatBuild, setTrainingFocus, setAutoSell, setAutoCrate, setEquipMode, setAttackStyle, issueDuel, cancelDuel, declineDuel, acceptDuel, presentWorld, presentDuelWatch, nextEventAfter, hungerNightBetween, STARTER_NAME, createWorld, hashString, mulberry32, arenaSnapshot, noteOddsHour, testArena, testRaid, testRaidNight, learnTreeNode, saveSkillTree, resetSkillTree, setTreePreviewLive } = require('../lib/spoop/engine');
-const { publishEvents, publishArena, publishPk, takeDiscordQueue, deliverDiscord } = require('../lib/spoop/publish');
+const { advance, openCrate, openHeldCrate, openMegaChest, useLamps, sellBankItem, sellJackpot, listAuctionItem, buyAuctionItem, cancelAuctionItem, equipBankItem, unequipItem, applyWearRules, setCombatBuild, setTrainingFocus, setAutoSell, setAutoCrate, setEquipMode, setAttackStyle, issueDuel, cancelDuel, declineDuel, acceptDuel, presentWorld, presentDuelWatch, nextEventAfter, hungerNightBetween, STARTER_NAME, createWorld, hashString, mulberry32, arenaSnapshot, noteOddsHour, testArena, testRaid, testRaidNight, learnTreeNode, saveSkillTree, resetSkillTree, setTreePreviewLive, enterDomain, resolveDomain, takeDomainPosts, domainDormant } = require('../lib/spoop/engine');
+const { publishEvents, publishArena, publishPk, publishDomain, takeDiscordQueue, deliverDiscord } = require('../lib/spoop/publish');
 const { sendDueArenaReminders } = require('../lib/spoop/arena-reminders');
 const { syncPk } = require('../lib/spoop/pk-settle');
 const { postDuelChallenge } = require('../lib/spoop/discord');
@@ -107,6 +107,10 @@ async function syncWorld(debug) {
   }
   const state = await load();
   let expected = state.clock;
+  if (domainDormant(state)) {
+    if (await publishDomain(state)) await save(state, expected);
+    return presentWorld(state, debug, []);
+  }
   if (!state.useSim && state.lastArena && state.lastArena.needsPost && state.lastArena.at) {
     const due = new Date(state.lastArena.at);
     if (due <= new Date(state.clock)) {
@@ -140,20 +144,32 @@ async function syncWorld(debug) {
       return presentWorld(state, debug, []);
     }
     const upcoming = nextEventAfter(new Date(state.clock), state);
-    if (!changedGear && !(upcoming && upcoming.when <= now)) {
+    const domainDue = !!(state.domain && state.domain.run && Date.parse(state.domain.run.fightAt) <= Date.now());
+    if (!changedGear && !domainDue && !(upcoming && upcoming.when <= now)) {
+      const opened = resolveDomain(state, now);
+      if (opened) events.push({ name: opened.leader, text: opened.text, kind: 'domain' });
+      const posted = await publishDomain(state);
+      if (opened || posted) {
+        const savedDomain = await save(state, expected);
+        if (!savedDomain) return presentWorld(await load(), debug, []);
+        expected = state.clock;
+      }
       const drained = await drainDiscord(state, expected);
       if (drained == null) return presentWorld(await load(), debug, []);
       await stampTick(state, upcoming);
-      return presentWorld(state, debug, []);
+      return presentWorld(state, debug, happenedLines(events));
     }
     events = events.concat(advance(state, now));
+    const resolved = resolveDomain(state, now);
+    if (resolved) events.push({ name: resolved.leader, text: resolved.text, kind: 'domain' });
     noteOddsHour(state, new Date(state.clock));
     const claimed = takeDiscordQueue(state, events);
     const saved = await save(state, expected);
     if (!saved) return presentWorld(await load(), debug, []);
     const delivered = await deliverDiscord(state, claimed);
     const published = await publishEvents([], state);
-    if (published || delivered || (state.discordQueue && state.discordQueue.length)) {
+    const domainPosted = await publishDomain(state);
+    if (published || delivered || domainPosted || (state.discordQueue && state.discordQueue.length)) {
       await save(state, state.clock);
     }
   } else if (changedGear) {
@@ -167,6 +183,12 @@ async function handlePost(req) {
   const action = body.action;
   if (worldHeld() && action !== 'arena-test' && action !== 'raid-test') {
     return { status: 409, payload: { error: 'The world is held at the last save. Nothing can change it.' } };
+  }
+  if (action !== 'arena-test' && action !== 'raid-test') {
+    const held = await load();
+    if (domainDormant(held)) {
+      return { status: 409, payload: { error: 'Season 1 is over. The world is dormant until Season 2.' } };
+    }
   }
   if (action === 'arena-test') {
     const state = await load();
@@ -195,7 +217,8 @@ async function handlePost(req) {
     await noteTouch(req, { spoop: spoop.name, action, detail: touchDetail(body) });
   }
   const wearNotes = applyWearRules(spoop, new Date(state.clock));
-  if (wearNotes.length) await save(state, expected);
+  const domainMove = resolveDomain(state, new Date());
+  if (wearNotes.length || domainMove) await save(state, expected);
 
   if (action === 'spend') {
     const now = new Date(state.clock);
@@ -346,6 +369,15 @@ async function handlePost(req) {
     const saved = await save(state, state.clock);
     if (!saved) return { status: 409, payload: { error: 'The world moved. Try again.' } };
     return { status: 200, payload: presentWorld(state, debug) };
+  }
+
+  if (action === 'domain') {
+    const result = enterDomain(state, spoop, body.party, new Date());
+    if (!result.ok) return { status: 400, payload: { error: result.error } };
+    const saved = await save(state, state.clock);
+    if (!saved) return { status: 409, payload: { error: 'The world moved. Try again.' } };
+    if (await publishDomain(state)) await save(state, state.clock);
+    return { status: 200, payload: presentWorld(state, debug, result.text ? [result.text] : []) };
   }
 
   if (action === 'duel') {
@@ -499,6 +531,7 @@ async function proxySprite(req, res) {
 
 function cardNeedsSync(card) {
   if (!card || !card.now) return true;
+  if (!card.domain) return true;
   if (card.useSim) return false;
   const nextAt = Date.parse(card.nextAt || '');
   if (Number.isFinite(nextAt) && nextAt <= Date.now() + 20000) {
@@ -514,6 +547,8 @@ function cardNeedsSync(card) {
   // this card, so a due tick has to advance the world or the feed stays quiet.
   const tickAt = Date.parse(card.tickAt || '');
   if (Number.isFinite(tickAt) && tickAt <= Date.now()) return true;
+  const domainAt = card.domain && card.domain.run && Date.parse(card.domain.run.fightAt || '');
+  if (Number.isFinite(domainAt) && domainAt <= Date.now() + 20000) return true;
   return false;
 }
 
@@ -536,7 +571,13 @@ async function handleArena(req, res) {
       if (!card) return res.status(503).json({ error: 'The saved world is not available.' });
       return res.status(200).json(Object.assign({}, card, { held: true, serverNow: new Date().toISOString() }));
     }
-    if (replay) return res.status(200).json(await replaySnapshot());
+    if (replay) {
+      const snap = await replaySnapshot();
+      if (req.query.domain === '1' || req.query.domain === 'true') {
+        return res.status(200).json({ domain: snap.domain, last: snap.domainLast, serverNow: new Date().toISOString() });
+      }
+      return res.status(200).json(snap);
+    }
     let card = await peekArenaCard();
     if (cardNeedsSync(card)) {
       await locked(() => syncWorld(false));

@@ -231,6 +231,7 @@ export const BOSS_SCENE = {
   chicken: 'coop', hespori: 'garden', kraken: 'cove', hydra: 'karuulm', kree: 'eyrie',
   nex: 'ancient', whisperer: 'shadow', zuk: 'inferno',
   araxxor: 'webcave', yama: 'chasm', doom: 'delve', sol: 'fortis',
+  zamorak: 'chasm', armadyl: 'eyrie', bandos: 'fortis', guthix: 'garden',
 };
 
 function heightFor(theme, x, z) {

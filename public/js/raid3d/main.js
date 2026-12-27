@@ -2,9 +2,9 @@
 // back the same timeline (tracks, hits, deaths, hazards). This file only draws it, so any frame
 // is a function of fight time: pause, scrub, and orbit the camera to look at a pose.
 import * as THREE from 'three';
-import { createWorld, toWorld, K, BOSS_SCENE } from './world.js?v=bosses2';
+import { createWorld, toWorld, K, BOSS_SCENE } from './world.js?v=domain';
 import { buildSpoop, attackKind, attackDuration, projectileKind, ATTACK_IMPACT } from './character.js';
-import { buildBoss } from './boss.js?v=bosses2';
+import { buildBoss } from './boss.js?v=domain';
 import { createFx } from './fx.js?v=bosses7';
 import { createDirector } from './camera.js';
 import { createSound } from './sound.js';
@@ -2259,8 +2259,58 @@ bossEl.addEventListener('change', () => {
 });
 if (bossEl.value === 'raid') tierEl.disabled = true;
 
+async function watchDomain() {
+  window.clearTimeout(livePoll);
+  live = live && live.segs ? live : { waiting: true };
+  try {
+    const card = await (await fetch('/api/arena')).json();
+    const domain = card.domain || {};
+    const now = Date.now();
+    if (domain.run && domain.run.fightAt) {
+      const left = Math.max(0, Date.parse(domain.run.fightAt) - now);
+      const mm = Math.floor(left / 60000);
+      const ss = Math.floor((left % 60000) / 1000);
+      const party = (domain.run.party || []).join(', ');
+      showCard('The Gods\' Domain', 'Starts soon', '<p>' + (left > 0 ? 'In ' + mm + ':' + String(ss).padStart(2, '0') : 'Any second now') + '</p><p class="is-dim">' + esc(party) + '</p>');
+      statusEl.textContent = 'The party is walking in.';
+      if (!bout || preview) showPreview('grass');
+      livePoll = window.setTimeout(watchDomain, left > 60000 ? 15000 : left > 0 ? 2000 : 1500);
+      return;
+    }
+    const last = domain.last;
+    const onAir = last && last.hasReplay && last.at && now >= Date.parse(last.at) - 8000 && now < Date.parse(last.revealAt || last.at) + 20000;
+    if (!last || !last.hasReplay) {
+      if (domain.dormant && domain.seasonEnd) {
+        showCard('Season 1', domain.seasonEnd.title, '<p>' + esc(domain.seasonEnd.message) + '</p>');
+        statusEl.textContent = 'The world is dormant.';
+      } else {
+        showCard('The Gods\' Domain', domain.open ? 'Waiting' : 'Closed', '<p class="is-dim">' + (domain.open ? 'A party can pay 5,000,000 gold and enter.' : 'The gates open when a spoop reaches level 90.') + '</p>');
+      }
+      livePoll = window.setTimeout(watchDomain, 8000);
+      return;
+    }
+    const full = await (await fetch('/api/arena?replay=1&domain=1')).json();
+    const event = full.last;
+    if (!event || !event.raid) {
+      livePoll = window.setTimeout(watchDomain, 4000);
+      return;
+    }
+    startLivePlayback(event);
+    if (onAir) livePoll = window.setTimeout(watchDomain, 20000);
+  } catch (err) {
+    showCard('The Gods\' Domain', 'Could not load the fight', '<p class="is-dim">Trying again shortly.</p>');
+    livePoll = window.setTimeout(watchDomain, 10000);
+  }
+}
+
 // /raid3d.html?live opens straight onto the live raid. /testraid.html keeps the controls.
-if (!testBench && new URLSearchParams(location.search).has('live')) {
+if (!testBench && new URLSearchParams(location.search).has('domain')) {
+  document.body.classList.add('is-watch');
+  bossEl.value = 'live';
+  tierEl.disabled = true;
+  fightBtn.textContent = 'Watch';
+  watchDomain();
+} else if (!testBench && new URLSearchParams(location.search).has('live')) {
   document.body.classList.add('is-watch');
   bossEl.value = 'live';
   tierEl.disabled = true;
