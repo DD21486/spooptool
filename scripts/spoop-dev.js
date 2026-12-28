@@ -261,7 +261,19 @@ const server = http.createServer((req, res) => {
     if (req.method === 'GET') {
       const icon = url.searchParams.get('icon');
       if (icon) return proxyIcon(parseInt(url.searchParams.get('id'), 10) || 0, res);
+      if (url.searchParams.get('tables') === '1' || url.searchParams.get('tables') === 'true') {
+        return json(res, 200, e.worldTables());
+      }
       e.resolveDomain(state, new Date());
+      if (url.searchParams.get('auction') === '1' || url.searchParams.get('auction') === 'true') {
+        const view = e.presentWorld(state, true, []);
+        return json(res, 200, {
+          clock: view.clock,
+          clockLabel: view.clockLabel,
+          useSim: view.useSim,
+          auction: view.auction,
+        });
+      }
       return json(res, 200, e.presentWorld(state, true, []));
     }
     let raw = '';

@@ -1,5 +1,5 @@
-const { load, save, keepReminderMarks, peekArenaCard, saveArenaCard, peekDuelFlags, peekDuelState, loadReplays, attachReplays } = require('../lib/spoop/store');
-const { advance, openCrate, openHeldCrate, openMegaChest, useLamps, sellBankItem, sellJackpot, listAuctionItem, buyAuctionItem, cancelAuctionItem, equipBankItem, unequipItem, applyWearRules, setCombatBuild, setTrainingFocus, setAutoSell, setAutoCrate, setEquipMode, setAttackStyle, issueDuel, cancelDuel, declineDuel, acceptDuel, presentWorld, presentDuelWatch, nextEventAfter, hungerNightBetween, STARTER_NAME, createWorld, hashString, mulberry32, arenaSnapshot, noteOddsHour, testArena, testRaid, testRaidNight, learnTreeNode, saveSkillTree, resetSkillTree, setTreePreviewLive, enterDomain, resolveDomain, takeDomainPosts, domainDormant } = require('../lib/spoop/engine');
+const { load, save, keepReminderMarks, peekArenaCard, peekAuctionBoard, saveArenaCard, peekDuelFlags, peekDuelState, loadReplays, attachReplays } = require('../lib/spoop/store');
+const { advance, openCrate, openHeldCrate, openMegaChest, useLamps, sellBankItem, sellJackpot, listAuctionItem, buyAuctionItem, cancelAuctionItem, equipBankItem, unequipItem, applyWearRules, setCombatBuild, setTrainingFocus, setAutoSell, setAutoCrate, setEquipMode, setAttackStyle, issueDuel, cancelDuel, declineDuel, acceptDuel, presentWorld, presentAuction, worldTables, presentDuelWatch, nextEventAfter, hungerNightBetween, STARTER_NAME, createWorld, hashString, mulberry32, arenaSnapshot, noteOddsHour, testArena, testRaid, testRaidNight, learnTreeNode, saveSkillTree, resetSkillTree, setTreePreviewLive, enterDomain, resolveDomain, takeDomainPosts, domainDormant, formatEt } = require('../lib/spoop/engine');
 const { publishEvents, publishArena, publishPk, publishDomain, takeDiscordQueue, deliverDiscord } = require('../lib/spoop/publish');
 const { sendDueArenaReminders } = require('../lib/spoop/arena-reminders');
 const { syncPk } = require('../lib/spoop/pk-settle');
@@ -64,6 +64,17 @@ function heldView(state, debug) {
   const view = presentWorld(state, debug, []);
   view.held = true;
   return view;
+}
+
+function auctionBoard(state) {
+  const clock = state && state.clock ? new Date(state.clock) : new Date();
+  return {
+    clock: state && state.clock,
+    clockLabel: formatEt(clock),
+    useSim: !!(state && state.useSim),
+    auction: presentAuction(state || { auction: [], spoops: {} }),
+    held: !!(state && state.held),
+  };
 }
 
 // The live pages only advance when the card says a tick is due. Record that
@@ -592,6 +603,30 @@ async function handleArena(req, res) {
   }
 }
 
+async function handleAuctionBoard(req, res) {
+  try {
+    if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
+    res.setHeader('Cache-Control', 'private, no-store');
+    if (worldHeld()) {
+      const view = auctionBoard(await load());
+      view.held = true;
+      return res.status(200).json(view);
+    }
+    let card = await peekArenaCard();
+    if (cardNeedsSync(card)) {
+      await locked(() => syncWorld(false));
+    }
+    const board = await peekAuctionBoard();
+    if (board) return res.status(200).json(auctionBoard(board));
+    const state = await load();
+    return res.status(200).json(auctionBoard(state));
+  } catch (err) {
+    console.error('auction', err);
+    if (sendIfFrozen(res, err)) return;
+    return res.status(500).json({ error: 'Could not load the Auction House', detail: err.message || String(err) });
+  }
+}
+
 async function handleDuel(req, res) {
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
   res.setHeader('Cache-Control', 'private, no-store');
@@ -678,6 +713,13 @@ async function handler(req, res) {
   try {
     if (req.method === 'GET' && (req.query.icon === '1' || req.query.icon === 'true')) {
       return proxySprite(req, res);
+    }
+    if (req.method === 'GET' && (req.query.tables === '1' || req.query.tables === 'true')) {
+      res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=86400');
+      return res.status(200).json(worldTables());
+    }
+    if (req.method === 'GET' && (req.query.auction === '1' || req.query.auction === 'true')) {
+      return handleAuctionBoard(req, res);
     }
     if (req.method === 'GET') {
       const payload = await locked(() => syncWorld(debugAllowed(req)));

@@ -872,7 +872,45 @@
     }
   }
 
+  let worldTables = null;
+  let tablesWait = null;
+
+  function attachTables(data) {
+    if (!data || !worldTables) return data;
+    if (!data.megaTable) data.megaTable = worldTables.megaTable;
+    if (!data.lampTable) data.lampTable = worldTables.lampTable;
+    if (!data.skillTree) data.skillTree = worldTables.skillTree;
+    const lootById = {};
+    (worldTables.crates || []).forEach((crate) => {
+      if (crate && crate.id) lootById[crate.id] = crate.loot;
+    });
+    if (Array.isArray(data.crates)) {
+      data.crates = data.crates.map((crate) => {
+        if (!crate || crate.loot) return crate;
+        return Object.assign({}, crate, { loot: lootById[crate.id] || null });
+      });
+    } else if (worldTables.crates) {
+      data.crates = worldTables.crates;
+    }
+    return data;
+  }
+
+  function loadTables() {
+    if (worldTables) return Promise.resolve(worldTables);
+    if (!tablesWait) {
+      tablesWait = fetch('/api/spoops?tables=1').then((res) => res.json()).then((data) => {
+        worldTables = data || {};
+        return worldTables;
+      }).catch(() => {
+        tablesWait = null;
+        return {};
+      });
+    }
+    return tablesWait;
+  }
+
   async function api(path, options) {
+    const tablesReady = loadTables();
     const res = await fetch(path, options);
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
@@ -880,7 +918,8 @@
       err.payload = data;
       throw err;
     }
-    return data;
+    await tablesReady;
+    return attachTables(data);
   }
 
   function itemLine(item) {
@@ -4986,9 +5025,22 @@
       auctionTimer = window.setInterval(() => {
         if (document.hidden || document.querySelector('.roll-overlay') || auctionBusy) return;
         if (document.body.getAttribute('data-page') !== 'auction') return;
-        api('/api/spoops').then((data) => {
+        api('/api/spoops?auction=1').then((data) => {
           if (document.querySelector('.roll-overlay') || auctionBusy) return;
-          lastState = data;
+          if (!lastState) lastState = data;
+          else {
+            lastState.auction = data.auction || [];
+            lastState.clock = data.clock;
+            lastState.clockLabel = data.clockLabel;
+            lastState.useSim = data.useSim;
+            lastState.held = data.held;
+          }
+          const clock = document.getElementById('spoop-clock');
+          if (clock && data.clockLabel) {
+            clock.textContent = data.held
+              ? 'Held at ' + data.clockLabel + '. Training is paused.'
+              : (data.useSim ? 'Simulated · ' : '') + data.clockLabel;
+          }
           paintAuctionList();
         }).catch(() => {});
       }, 20000);
