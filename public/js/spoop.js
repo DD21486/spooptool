@@ -1746,6 +1746,13 @@
     }).join('');
   }
 
+  function attackSpeedLabel(seconds) {
+    // Scale from a stock staff (5.5s) to a fully boosted shortbow (3.6s).
+    const tier = Math.max(1, Math.min(10, Math.round(1 + 9 * (5.5 - seconds) / (5.5 - 3.6))));
+    const pace = tier === 10 ? 'Fastest' : tier >= 7 ? 'Fast' : tier >= 5 ? 'Normal' : tier >= 2 ? 'Slow' : 'Slowest';
+    return pace + ' ' + tier + '/10';
+  }
+
   function itemTip(item, spoop, label) {
     const bonuses = item.bonuses || { attack: {}, defence: {}, other: {} };
     const attack = bonusRows(bonuses.attack || {});
@@ -1767,6 +1774,11 @@
     const value = item.value != null
       ? '<p class="text-amber-200 tabular-nums">' + Number(item.value).toLocaleString() + ' gold</p>'
       : '';
+    const summary = item.attackSeconds > 0
+      ? '<div class="flex flex-wrap items-baseline justify-between">' + value + rating + '</div>' +
+        '<p class="flex justify-between"><span>Attack speed</span><span class="text-sky-200 tabular-nums">' +
+          attackSpeedLabel(item.attackSeconds) + '</span></p>'
+      : value + rating;
     const kicker = label ? '<p class="spoop-tip-kicker">' + escapeHtml(label) + '</p>' : '';
     const mega = item.mega
       ? '<p class="spoop-tip-mega">Megarare' + (item.job ? ' · ' + escapeHtml(item.job) : '') + '</p>'
@@ -1784,8 +1796,7 @@
       '<p class="text-xs" style="color:' + (QUALITY_COLOR[item.quality] || '#fde68a') + '">' + escapeHtml(item.name) + '</p>' +
       job +
       manner +
-      value +
-      rating +
+      summary +
       reqHtml +
       block('Attack', attack) +
       block('Defence', defence) +
@@ -2333,7 +2344,7 @@
         '<div class="skill-tip" role="tooltip">' + tip + '</div>' +
       '</div>';
     }).join('');
-    const statsHtml = renderCombatStats(spoop.combatStats, spoop.attackStyle);
+    const statsHtml = renderCombatStats(spoop.combatStats, spoop.attackStyle, spoop.attackSeconds);
     const gate = spoop.gearGate || { progress: 0, nextName: null, nextCombat: null };
     const gateLabel = gate.idle
       ? gate.place + ' · ' + gate.lootName + ' drops · ' + gate.hoursLeft + (gate.hoursLeft === 1 ? ' hour left' : ' hours left')
@@ -4190,7 +4201,7 @@
     '</div>';
   }
 
-  function renderCombatStats(stats, attackStyle) {
+  function renderCombatStats(stats, attackStyle, attackSeconds) {
     const sheet = stats || {
       attack: { stab: 0, slash: 0, crush: 0, magic: 0, range: 0 },
       defence: { stab: 0, slash: 0, crush: 0, magic: 0, range: 0 },
@@ -4208,7 +4219,13 @@
         statLine('magic', 'Magic', values.magic, '', markAttack && attackStyle === 'magic') +
         statLine('range', 'Range', values.range, '', markAttack && attackStyle === 'range') +
       '</div>';
-    return '<h3 class="text-sm text-slate-300 mb-3">Stats</h3>' +
+    const speed = attackSeconds > 0
+      ? '<p class="text-xs text-slate-300 tabular-nums">Attack speed <span class="text-sky-200">' +
+        attackSpeedLabel(attackSeconds) + '</span> · Every ' + attackSeconds.toFixed(1) + 's</p>'
+      : '';
+    return '<div class="flex flex-wrap items-baseline justify-between gap-2 mb-3">' +
+        '<h3 class="text-sm text-slate-300">Stats</h3>' + speed +
+      '</div>' +
       '<div class="spoop-sheet">' +
         column('Attack bonus', attack, true) +
         column('Defence bonus', defence, false) +
